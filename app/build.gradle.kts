@@ -21,8 +21,8 @@ android {
     applicationId = "np.com.sunilpr.nil"
     minSdk = 31
     targetSdk = 37
-    versionCode = 223
-    versionName = "2.2.3"
+    versionCode = 224
+    versionName = "2.2.4"
   }
 
   signingConfigs {
@@ -76,10 +76,6 @@ android {
       pickFirsts += "**/libc++_shared.so"
     }
   }
-}
-
-kotlin {
-  jvmToolchain(17)
 }
 
 dependencies {
