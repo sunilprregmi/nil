@@ -1,0 +1,80 @@
+package np.com.sunilpr.nil.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+enum class SourceType { URL, FILE }
+enum class LogoType { DEFAULT, BUILTIN, URL }
+enum class UserAgentMode { SOURCE, DEFAULT, CUSTOM }
+
+@Entity(tableName = "providers")
+data class Provider(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val sourceType: SourceType,
+    val source: String,
+    val logoType: LogoType = LogoType.DEFAULT,
+    val logoValue: String? = null,
+    val isFavourite: Boolean = false,
+
+    val updateMinutes: Int = 0,
+    val userAgentMode: UserAgentMode = UserAgentMode.SOURCE,
+    val userAgent: String? = null,
+)
+
+@Entity(
+    tableName = "channels",
+    foreignKeys = [ForeignKey(
+        entity = Provider::class,
+        parentColumns = ["id"],
+        childColumns = ["providerId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("providerId", "group")],
+)
+data class Channel(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val providerId: Long,
+    val name: String,
+    val logoUrl: String? = null,
+    val group: String = "Ungrouped",
+    val streamUrl: String,
+    val headers: Map<String, String> = emptyMap(),
+    val drmType: String? = null,
+    val drmLicense: String? = null,
+    val drmHeaders: Map<String, String> = emptyMap(),
+    val isFavourite: Boolean = false,
+)
+
+/** One row per channel played (keyed like favourites, because playlist refreshes replace channel ids). */
+@Entity(
+    tableName = "recents",
+    primaryKeys = ["providerId", "name", "streamUrl"],
+    foreignKeys = [ForeignKey(
+        entity = Provider::class,
+        parentColumns = ["id"],
+        childColumns = ["providerId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+)
+data class Recent(
+    val providerId: Long,
+    val name: String,
+    val streamUrl: String,
+    val playedAt: Long,
+)
+
+data class FavouriteRef(val name: String, val streamUrl: String)
+
+data class ProviderCount(val providerId: Long, val total: Int)
+
+data class ChannelHit(
+    val id: Long,
+    val providerId: Long,
+    val name: String,
+    val logoUrl: String?,
+    val streamUrl: String,
+    val isFavourite: Boolean,
+)

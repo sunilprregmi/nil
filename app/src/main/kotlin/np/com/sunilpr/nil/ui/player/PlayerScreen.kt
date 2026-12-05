@@ -1,0 +1,691 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+package np.com.sunilpr.nil.ui.player
+
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
+import android.media.AudioManager
+import android.provider.Settings
+import android.util.Rational
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.util.Consumer
+import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import np.com.sunilpr.nil.NilApp
+import np.com.sunilpr.nil.R
+import np.com.sunilpr.nil.data.AspectMode
+import np.com.sunilpr.nil.data.Channel
+import np.com.sunilpr.nil.data.BufferSize
+import np.com.sunilpr.nil.data.DecoderMode
+import np.com.sunilpr.nil.data.bufferSize
+import np.com.sunilpr.nil.data.ambientPlayback
+import np.com.sunilpr.nil.data.volumeBoost
+import np.com.sunilpr.nil.data.backgroundAudio
+import np.com.sunilpr.nil.data.PlaybackOptions
+import np.com.sunilpr.nil.data.ResumeMode
+import np.com.sunilpr.nil.data.playbackOptions
+import np.com.sunilpr.nil.player.ResumeStore
+import np.com.sunilpr.nil.player.PlaybackService
+import np.com.sunilpr.nil.data.OrientationLock
+import np.com.sunilpr.nil.data.decoderMode
+import np.com.sunilpr.nil.data.setDecoderMode
+import np.com.sunilpr.nil.data.aspectMode
+import np.com.sunilpr.nil.data.orientationLock
+import np.com.sunilpr.nil.data.setOrientationLock
+import np.com.sunilpr.nil.data.tunneledPlayback
+import np.com.sunilpr.nil.data.phoneDolbyDecoder
+import np.com.sunilpr.nil.player.DisplayFixups
+import np.com.sunilpr.nil.player.PlaybackEngine
+import np.com.sunilpr.nil.player.Media3Engine
+import np.com.sunilpr.nil.ui.theme.NilPlayerTheme
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.flow.first
+
+
+private val mainHandler = Handler(Looper.getMainLooper())
+private var pendingOrientationReset: Runnable? = null
+
+private class Loaded(val channel: Channel?)
+
+private class Setup(val tunneling: Boolean, val phoneDolby: Boolean, val aspect: AspectMode, val orientation: OrientationLock, val decoder: DecoderMode, val buffer: BufferSize, val ambient: Boolean, val boost: Boolean, val background: Boolean, val options: PlaybackOptions)
+
+@Composable
+fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
+  val context = LocalContext.current
+  val repository = remember { (context.applicationContext as NilApp).repository }
+  val scope = rememberCoroutineScope()
+  var currentId by rememberSaveable(channelId) { mutableLongStateOf(channelId) }
+
+  val setup by produceState<Setup?>(null) {
+    val app = context.applicationContext
+    value = Setup(app.tunneledPlayback().first(), app.phoneDolbyDecoder().first(), app.aspectMode().first(), app.orientationLock().first(), app.decoderMode().first(), app.bufferSize().first(), app.ambientPlayback().first(), app.volumeBoost().first(), app.backgroundAudio().first(), app.playbackOptions().first())
+  }
+
+  val loaded by produceState<Loaded?>(null, currentId) { value = Loaded(sample ?: repository.getChannel(currentId)) }
+  val ready = setup
+
+  NilPlayerTheme(darkTheme = true) {
+    val channel = loaded?.channel
+    when {
+      ready == null || loaded == null -> Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) { ContainedLoadingIndicator() }
+      channel == null -> Box(Modifier.fillMaxSize().background(Color.Black).padding(32.dp), Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          Text("This channel no longer exists.", color = Color.White, style = MaterialTheme.typography.titleMedium)
+          Button(onClick = onBack, shapes = ButtonDefaults.shapes()) { Text("Back") }
+        }
+      }
+      else -> {
+
+        var neighbours by remember { mutableStateOf<Triple<Long, Long?, Long?>?>(null) }
+        LaunchedEffect(channel.id) {
+          neighbours = Triple(channel.id, repository.previousChannelId(channel), repository.nextChannelId(channel))
+        }
+        PlayerContent(
+        channel,
+        ready.tunneling,
+        ready.phoneDolby,
+        ready.aspect,
+        ready.orientation,
+        ready.decoder,
+        ready.buffer,
+        ready.ambient,
+        ready.boost,
+        ready.background,
+        ready.options,
+        sample != null,
+        onSelect = { currentId = it },
+        onStep = { forward ->
+          val known = neighbours?.takeIf { it.first == channel.id }
+          if (known != null) {
+            (if (forward) known.third else known.second)?.let { currentId = it }
+          } else {
+            scope.launch {
+              val id = if (forward) repository.nextChannelId(channel) else repository.previousChannelId(channel)
+              if (id != null) currentId = id
+            }
+          }
+        },
+        onBack = onBack,
+      )
+      }
+    }
+  }
+}
+
+@Composable
+private fun PlayerContent(
+  channel: Channel,
+  tunneling: Boolean,
+  phoneDolby: Boolean,
+  defaultAspect: AspectMode,
+  savedOrientation: OrientationLock,
+  savedDecoder: DecoderMode,
+  buffer: BufferSize,
+  ambientOn: Boolean,
+  boostOn: Boolean,
+  backgroundOn: Boolean,
+  options: PlaybackOptions,
+  isSample: Boolean,
+  onSelect: (Long) -> Unit,
+  onStep: (forward: Boolean) -> Unit,
+  onBack: () -> Unit,
+) {
+  val context = LocalContext.current
+  val activity = remember(context) { context.findActivity() }
+  val view = LocalView.current
+  val scope = rememberCoroutineScope()
+  val latestStep by rememberUpdatedState(onStep)
+
+  var aspectMode by rememberSaveable { mutableStateOf(defaultAspect) }
+
+  var decoder by rememberSaveable { mutableStateOf(savedDecoder) }
+  val providerName by produceState("", channel.providerId) {
+    value = (context.applicationContext as NilApp).repository.getProvider(channel.providerId)?.name.orEmpty()
+  }
+  val engine = remember(decoder) {
+    Media3Engine(context, tunneling, phoneDolby, aspectMode, decoder, buffer, options.skipSilence, options.frameRateCheck, options.rememberAudio)
+  }
+  val buffering = engine.buffering
+  val isPlaying = engine.playing
+  val error = engine.error
+  val videoAspect = engine.aspect
+
+  var controlsVisible by remember { mutableStateOf(true) }
+  var interaction by remember { mutableIntStateOf(0) }
+  var locked by rememberSaveable { mutableStateOf(false) }
+  var showTracks by remember { mutableStateOf(false) }
+  var showChannels by remember { mutableStateOf(false) }
+  var showStats by rememberSaveable { mutableStateOf(false) }
+
+  var orientationLock by rememberSaveable { mutableStateOf(savedOrientation) }
+  var showMore by remember { mutableStateOf(false) }
+  var hud by remember { mutableStateOf<Hud?>(null) }
+  var hudJob by remember { mutableStateOf<Job?>(null) }
+  var scrub by remember { mutableStateOf<Long?>(null) }
+  var inPip by remember { mutableStateOf(activity?.isInPictureInPictureMode == true) }
+  val hasPip = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
+  val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+  DisposableEffect(engine) {
+    onDispose { engine.release() }
+  }
+  LaunchedEffect(engine, channel.id) {
+    scrub = null
+    engine.changeScaling(aspectMode)
+    engine.load(channel)
+  }
+  LaunchedEffect(engine, showStats) { engine.statsEnabled = showStats }
+  DisposableEffect(backgroundOn) {
+    val intent = android.content.Intent(context, PlaybackService::class.java)
+    if (backgroundOn) {
+      try { androidx.core.content.ContextCompat.startForegroundService(context, intent) } catch (_: Exception) {}
+    }
+    onDispose { if (backgroundOn) context.stopService(intent) }
+  }
+  var sleepAt by remember { mutableLongStateOf(0L) }
+  var sleepMinutes by remember { mutableIntStateOf(0) }
+  LaunchedEffect(sleepAt) {
+    if (sleepAt > 0L) {
+      delay((sleepAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+      engine.pause()
+      sleepAt = 0L
+      sleepMinutes = 0
+      controlsVisible = true
+    }
+  }
+  LaunchedEffect(engine) {
+    while (true) {
+      engine.updateProgress()
+      delay(500)
+    }
+  }
+
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner, engine, backgroundOn) {
+    var wasPlaying = false
+    val observer = LifecycleEventObserver { _, event ->
+      when (event) {
+        Lifecycle.Event.ON_STOP ->
+          if (backgroundOn) engine.setVideoEnabled(false)
+          else { wasPlaying = engine.playing || engine.buffering; engine.pause() }
+        Lifecycle.Event.ON_START -> {
+          if (backgroundOn) engine.setVideoEnabled(true)
+          else if (wasPlaying && engine.error == null) engine.play()
+        }
+        else -> Unit
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
+  DisposableEffect(activity) {
+    val window = activity?.window
+    val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+    controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    controller?.hide(WindowInsetsCompat.Type.systemBars())
+    view.keepScreenOn = true
+    DisplayFixups.forVideo(activity, true)
+
+    pendingOrientationReset?.let { mainHandler.removeCallbacks(it) }
+    val before = activity?.resources?.configuration?.orientation
+    onDispose {
+      DisplayFixups.forVideo(activity, false)
+      if (!np.com.sunilpr.nil.ui.theme.ImmersiveState.enabled) controller?.show(WindowInsetsCompat.Type.systemBars())
+      view.keepScreenOn = false
+      activity?.requestedOrientation =
+        if (before == Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+
+      pendingOrientationReset = Runnable { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        .also { mainHandler.postDelayed(it, 800) }
+      window?.let {
+        val params = it.attributes
+        params.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        it.attributes = params
+      }
+    }
+  }
+
+  fun pipParams(autoEnter: Boolean): PictureInPictureParams {
+    val aspect = (aspectMode.ratio ?: videoAspect).coerceIn(0.5f, 2.35f)
+    return PictureInPictureParams.Builder()
+      .setAspectRatio(Rational((aspect * 1000).roundToInt(), 1000))
+      .setAutoEnterEnabled(autoEnter)
+      .build()
+  }
+  LaunchedEffect(isPlaying, videoAspect, aspectMode, error) {
+    if (hasPip) activity?.setPictureInPictureParams(pipParams(autoEnter = isPlaying && error == null && options.autoPip))
+  }
+  DisposableEffect(activity) {
+    val consumer = Consumer<PictureInPictureModeChangedInfo> { inPip = it.isInPictureInPictureMode }
+    activity?.addOnPictureInPictureModeChangedListener(consumer)
+    onDispose {
+      activity?.removeOnPictureInPictureModeChangedListener(consumer)
+      if (hasPip) {
+        activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
+      }
+    }
+  }
+  val resumable = engine.seekable && engine.duration > 0
+  var resumeAt by remember(channel.streamUrl) { mutableStateOf<Long?>(null) }
+  LaunchedEffect(engine, channel.streamUrl, resumable) {
+    if (!resumable || options.resume == ResumeMode.OFF) return@LaunchedEffect
+    val saved = ResumeStore.get(context, channel.streamUrl)
+    if (saved > 10_000L && saved < engine.duration - 15_000L) {
+      if (options.resume == ResumeMode.ON) engine.seekTo(saved) else resumeAt = saved
+    }
+  }
+  LaunchedEffect(engine, channel.streamUrl) {
+    if (options.resume == ResumeMode.OFF) return@LaunchedEffect
+    while (true) {
+      delay(5_000)
+      if (engine.seekable && engine.playing && resumeAt == null) {
+        ResumeStore.put(context, channel.streamUrl, engine.position, engine.duration)
+      }
+    }
+  }
+  DisposableEffect(engine, channel.streamUrl) {
+    onDispose {
+      if (options.resume != ResumeMode.OFF && engine.seekable && resumeAt == null && engine.position > 0) {
+        ResumeStore.put(context, channel.streamUrl, engine.position, engine.duration)
+      }
+    }
+  }
+  resumeAt?.let { position ->
+    AlertDialog(
+      onDismissRequest = { resumeAt = null },
+      title = { Text("Resume playback?") },
+      text = { Text("Continue from ${formatTime(position)}?") },
+      confirmButton = { TextButton(onClick = { engine.seekTo(position); resumeAt = null }) { Text("Resume") } },
+      dismissButton = { TextButton(onClick = { ResumeStore.remove(context, channel.streamUrl); resumeAt = null }) { Text("Start over") } },
+    )
+  }
+  LaunchedEffect(inPip) { if (inPip) { showTracks = false; showChannels = false; showMore = false } }
+  LaunchedEffect(Unit) { applyOrientation(activity, orientationLock) }
+
+  // Recently Played: remember the channel once it actually plays.
+  val recentRepository = remember { (context.applicationContext as NilApp).repository }
+  LaunchedEffect(channel.id, isPlaying, options.keepRecent) {
+    if (options.keepRecent && isPlaying && !isSample && channel.id > 0) recentRepository.recordPlayed(channel)
+  }
+
+  LaunchedEffect(controlsVisible, isPlaying, showTracks, showMore, interaction, scrub != null, locked) {
+    if (controlsVisible && (isPlaying || locked) && !showTracks && !showMore && scrub == null) {
+      delay(4000)
+      controlsVisible = false
+    }
+  }
+
+  BackHandler(enabled = locked) { controlsVisible = true }
+  BackHandler(enabled = showChannels && !locked) { showChannels = false }
+  BackHandler(enabled = showTracks && !locked) { showTracks = false }
+  BackHandler(enabled = showMore && !locked) { showMore = false }
+
+  val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+  val maxVolume = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+  var brightness by remember {
+    mutableFloatStateOf(
+      activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0f }
+        ?: (Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f),
+    )
+  }
+  var volume by remember { mutableFloatStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVolume.toFloat()) }
+
+  var boost by remember { mutableFloatStateOf(0f) }
+  LaunchedEffect(engine) { engine.setBoost(1f + boost) }
+
+  fun showHud(value: Hud) {
+    hudJob?.cancel()
+    hud = value
+    hudJob = scope.launch { delay(800); hud = null }
+  }
+  fun adjust(kind: HudKind, delta: Float) {
+    if (kind == HudKind.BRIGHTNESS) {
+      brightness = (brightness + delta).coerceIn(0.01f, 1f)
+      activity?.window?.let {
+        val params = it.attributes
+        params.screenBrightness = brightness
+        it.attributes = params
+      }
+      showHud(Hud(kind, brightness))
+    } else {
+      val cap = if (boostOn) 1.25f else 1f
+      val total = (volume + boost + delta).coerceIn(0f, cap)
+      volume = minOf(total, 1f)
+      boost = (total - 1f).coerceAtLeast(0f)
+      audio.setStreamVolume(AudioManager.STREAM_MUSIC, (volume * maxVolume).roundToInt(), 0)
+      engine.setBoost(1f + boost)
+      showHud(Hud(kind, total / cap, text = "${(total * 100).roundToInt()}", boosted = boost > 0f))
+    }
+  }
+  LaunchedEffect(engine.notice) {
+    engine.notice?.let { showHud(Hud(HudKind.MESSAGE, text = it)); engine.consumeNotice() }
+  }
+  val skipMs = options.skipSeconds * 1000L
+  fun skip(deltaMs: Long) {
+    if (!engine.seekable) return
+    engine.seekTo(engine.position + deltaMs)
+    showHud(Hud(HudKind.MESSAGE, text = if (deltaMs > 0) "+${options.skipSeconds} s" else "-${options.skipSeconds} s"))
+  }
+  fun setAspect(mode: AspectMode) {
+    aspectMode = mode
+    engine.changeScaling(mode)
+    showHud(Hud(HudKind.MESSAGE, text = mode.label))
+  }
+  fun setOrientation(choice: OrientationLock) {
+    orientationLock = choice
+    scope.launch { context.applicationContext.setOrientationLock(choice) }
+    applyOrientation(activity, choice)
+    showHud(Hud(HudKind.MESSAGE, text = choice.label))
+  }
+  // Each tap turns the screen a quarter turn on. From Auto, the first tap switches between portrait and landscape.
+  fun rotate() = setOrientation(
+    when (orientationLock) {
+      OrientationLock.NONE -> if (landscape) OrientationLock.PORTRAIT else OrientationLock.LANDSCAPE
+      OrientationLock.PORTRAIT -> OrientationLock.LANDSCAPE
+      OrientationLock.LANDSCAPE -> OrientationLock.REVERSE_PORTRAIT
+      OrientationLock.REVERSE_PORTRAIT -> OrientationLock.REVERSE_LANDSCAPE
+      OrientationLock.REVERSE_LANDSCAPE -> OrientationLock.PORTRAIT
+    },
+  )
+  fun togglePlay() { if (engine.playing) engine.pause() else engine.play() }
+
+  Box(Modifier.fillMaxSize().background(Color.Black)) {
+    if (ambientOn && !inPip) AmbientGlow(engine)
+    val forced = aspectMode.ratio
+    key(engine) {
+      engine.Video(if (forced == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).aspectRatio(forced))
+    }
+
+    if (!inPip) {
+      Box(
+        Modifier
+          .fillMaxSize()
+          .pointerInput(engine, locked) {
+            detectTapGestures(
+              onTap = { if (showMore) showMore = false else if (showChannels) showChannels = false else if (showTracks) showTracks = false else controlsVisible = !controlsVisible },
+              onDoubleTap = if (locked) null else { at ->
+                when {
+                  at.x < size.width / 3f -> skip(-skipMs)
+                  at.x > size.width * 2 / 3f -> skip(skipMs)
+                  else -> togglePlay()
+                }
+              },
+            )
+          }
+          .pointerInput(engine, locked) {
+            if (locked) return@pointerInput
+            var kind = HudKind.VOLUME
+            detectVerticalDragGestures(
+              onDragStart = { start ->
+                kind = if (start.x < size.width / 2) HudKind.BRIGHTNESS else HudKind.VOLUME
+
+                volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVolume.toFloat()
+              },
+            ) { change, dragY ->
+              val allowed = if (kind == HudKind.BRIGHTNESS) options.brightnessGesture else options.volumeGesture
+              if (!allowed) return@detectVerticalDragGestures
+              change.consume()
+              adjust(kind, -dragY / size.height * 1.3f)
+            }
+          }
+          .pointerInput(engine, locked) {
+            if (locked) return@pointerInput
+            var moved = 0f
+            detectHorizontalDragGestures(
+              onDragStart = { moved = 0f },
+              onDragEnd = {
+                if (!isSample && abs(moved) > size.width * 0.12f) {
+                  val forward = moved < 0
+                  showHud(Hud(HudKind.MESSAGE, text = if (forward) "Next channel" else "Previous channel"))
+                  latestStep(forward)
+                }
+              },
+              onDragCancel = {},
+            ) { change, dragX ->
+              change.consume()
+              moved += dragX
+            }
+          }
+          .pointerInput(engine, locked) {
+            if (locked) return@pointerInput
+            awaitEachGesture {
+              awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+              var zoom = 1f
+              var done = false
+              do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.count { it.pressed } >= 2) {
+                  zoom *= event.calculateZoom()
+                  event.changes.forEach { it.consume() }
+                  if (!done && (zoom > 1.15f || zoom < 0.87f)) {
+                    done = true
+                    setAspect(if (zoom > 1f) AspectMode.ZOOM else AspectMode.FIT)
+                  }
+                }
+              } while (event.changes.any { it.pressed })
+            }
+          },
+      )
+    }
+
+    if (buffering && error == null) {
+      ContainedLoadingIndicator(Modifier.align(Alignment.Center).size(88.dp))
+    }
+
+    if (!inPip) {
+      AnimatedVisibility(
+        visible = controlsVisible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.fillMaxSize(),
+      ) {
+        if (locked) {
+          LockedControls(onUnlock = { locked = false; interaction++ })
+        } else {
+          PlayerControls(
+            title = channel.name,
+            group = channel.group,
+            logoUrl = channel.logoUrl,
+            providerName = providerName,
+            engine = engine,
+            showCentre = error == null,
+            showPlay = !buffering,
+            landscape = landscape,
+            isSample = isSample,
+            scrub = scrub,
+            onScrub = { scrub = it },
+            onScrubEnd = { scrub?.let(engine::seekTo); scrub = null },
+            onBack = onBack,
+            onStep = { interaction++; onStep(it) },
+            skipMs = skipMs,
+            onSkip = { interaction++; skip(it) },
+            onPlayPause = { interaction++; togglePlay() },
+            onLock = { locked = true; interaction++ },
+            onAspect = { interaction++; setAspect(AspectMode.entries[(aspectMode.ordinal + 1) % AspectMode.entries.size]) },
+            onTracks = { showTracks = true; controlsVisible = false },
+            orientation = orientationLock,
+            onRotate = { interaction++; rotate() },
+            onAutoRotate = { interaction++; setOrientation(OrientationLock.NONE) },
+            onChannels = { showChannels = true; controlsVisible = false },
+            onMore = { showMore = true; controlsVisible = true },
+          )
+        }
+      }
+      hud?.let { PlayerHud(it) }
+      if (showStats) {
+        StatsOverlay(engine.stats, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(start = 12.dp, top = 26.dp))
+      }
+      AnimatedVisibility(
+        visible = showTracks,
+        enter = slideInHorizontally { it },
+        exit = slideOutHorizontally { it },
+        modifier = Modifier.align(Alignment.CenterEnd),
+      ) {
+        TrackPanel(engine.sections, onClose = { showTracks = false })
+      }
+      AnimatedVisibility(
+        visible = showChannels,
+        enter = slideInHorizontally { it },
+        exit = slideOutHorizontally { it },
+        modifier = Modifier.align(Alignment.CenterEnd),
+      ) {
+        ChannelPanel(
+          providerId = channel.providerId,
+          currentId = channel.id,
+          currentGroup = channel.group,
+          onSelect = onSelect,
+          onClose = { showChannels = false },
+        )
+      }
+      AnimatedVisibility(
+        visible = showMore,
+        enter = slideInHorizontally { it },
+        exit = slideOutHorizontally { it },
+        modifier = Modifier.align(Alignment.CenterEnd),
+      ) {
+        MorePanel(
+          recording = engine.seekable,
+          hasPip = hasPip,
+          sleepMinutes = sleepMinutes,
+          onSleep = {
+            sleepMinutes = it
+            sleepAt = if (it == 0) 0L else android.os.SystemClock.elapsedRealtime() + it * 60_000L
+            showHud(Hud(HudKind.MESSAGE, text = if (it == 0) "Sleep timer off" else "Pausing in $it min"))
+          },
+          statsOn = showStats,
+          onStats = { showStats = !showStats },
+          decoder = decoder,
+          onDecoder = {
+            decoder = it
+            scope.launch { context.applicationContext.setDecoderMode(it) }
+          },
+          speed = engine.speed,
+          onSpeed = { engine.changeSpeed(it) },
+          onPip = {
+            try { activity?.enterPictureInPictureMode(pipParams(false)) } catch (_: IllegalStateException) {}
+          },
+          onClose = { showMore = false },
+        )
+      }
+    }
+
+    error?.let { message ->
+      Column(
+        Modifier.align(Alignment.Center).padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        Text(message, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+        if (!inPip) {
+          Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!isSample) SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
+            FilledIconButton(onClick = engine::retry, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(88.dp)) {
+              Icon(painterResource(R.drawable.ic_refresh), "Retry", modifier = Modifier.size(44.dp))
+            }
+            if (!isSample) SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
+          }
+        }
+      }
+    }
+  }
+}
+
+private fun applyOrientation(activity: ComponentActivity?, choice: OrientationLock) {
+  activity?.requestedOrientation = when (choice) {
+    OrientationLock.NONE -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    OrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    OrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    OrientationLock.REVERSE_PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+    OrientationLock.REVERSE_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+  }
+}
+
+private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
+  is ComponentActivity -> this
+  is ContextWrapper -> baseContext.findActivity()
+  else -> null
+}
+
+@Composable
+private fun AmbientGlow(engine: PlaybackEngine) {
+  var edges by remember(engine) { mutableStateOf<List<Color>?>(null) }
+  LaunchedEffect(engine) {
+    val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888)
+    while (true) {
+      delay(1000)
+      if (!engine.playing) continue
+      engine.snapshot(bitmap) { ok ->
+        if (!ok) return@snapshot
+        fun average(x0: Int, x1: Int, y0: Int, y1: Int): Color {
+          var r = 0; var g = 0; var b = 0; var n = 0
+          for (x in x0 until x1) for (y in y0 until y1) {
+            val c = bitmap.getPixel(x, y)
+            r += android.graphics.Color.red(c); g += android.graphics.Color.green(c); b += android.graphics.Color.blue(c); n++
+          }
+          return Color(r / n, g / n, b / n)
+        }
+        edges = listOf(average(0, 8, 0, 4), average(0, 8, 4, 8), average(0, 4, 0, 8), average(4, 8, 0, 8))
+      }
+    }
+  }
+  val colors = edges ?: return
+  val spec = androidx.compose.animation.core.tween<Color>(900)
+  val top by androidx.compose.animation.animateColorAsState(colors[0], spec, label = "top")
+  val bottom by androidx.compose.animation.animateColorAsState(colors[1], spec, label = "bottom")
+  val left by androidx.compose.animation.animateColorAsState(colors[2], spec, label = "left")
+  val right by androidx.compose.animation.animateColorAsState(colors[3], spec, label = "right")
+  Box(
+    Modifier
+      .fillMaxSize()
+      .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.copy(alpha = 0.55f), bottom.copy(alpha = 0.55f))))
+      .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(left.copy(alpha = 0.35f), right.copy(alpha = 0.35f)))),
+  )
+}

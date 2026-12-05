@@ -1,0 +1,113 @@
+package np.com.sunilpr.nil.data
+
+import android.content.Context
+import android.net.Uri
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+class BackupResult(val restored: Int, val duplicates: Int, val failed: Int) {
+  fun summary() = buildString {
+    append("Added $restored")
+    if (duplicates > 0) append(", skipped $duplicates already added")
+    if (failed > 0) append(", $failed could not be loaded")
+  }
+}
+
+object Backup {
+  /** The form of a playlist link used to spot duplicates: scheme and host ignore case, the rest does not. */
+  fun sourceKey(source: String): String {
+    val text = source.trim()
+    val schemeEnd = text.indexOf("://")
+    if (schemeEnd < 0) return text
+    val hostStart = schemeEnd + 3
+    val hostEnd = text.indexOfAny(charArrayOf('/', '?', '#'), hostStart).let { if (it < 0) text.length else it }
+    val authority = text.substring(hostStart, hostEnd)
+    val at = authority.lastIndexOf('@')
+    return text.substring(0, hostStart).lowercase() +
+      authority.substring(0, at + 1) + authority.substring(at + 1).lowercase() +
+      text.substring(hostEnd)
+  }
+
+  /** Builds the backup document. Only playlists from a URL are included, because files on this phone can't be opened elsewhere. */
+  suspend fun build(repository: ProviderRepository): Pair<JSONObject, Int> {
+    val list = JSONArray()
+    repository.allProviders().filter { it.sourceType == SourceType.URL }.forEach { p ->
+      val favourites = JSONArray()
+      repository.favourites(p.id).forEach { favourites.put(JSONObject().put("name", it.name).put("url", it.streamUrl)) }
+      list.put(
+        JSONObject()
+          .put("name", p.name)
+          .put("source", p.source)
+          .put("logoType", p.logoType.name)
+          .put("logoValue", p.logoValue ?: JSONObject.NULL)
+          .put("updateMinutes", p.updateMinutes)
+          .put("userAgentMode", p.userAgentMode.name)
+          .put("userAgent", p.userAgent ?: JSONObject.NULL)
+          .put("isFavourite", p.isFavourite)
+          .put("favourites", favourites),
+      )
+    }
+    return JSONObject().put("version", 1).put("providers", list) to list.length()
+  }
+
+  suspend fun export(context: Context, repository: ProviderRepository, uri: Uri): Int = withContext(Dispatchers.IO) {
+    val (json, count) = build(repository)
+    val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
+    out.use { it.write(json.toString(2).toByteArray()) }
+    count
+  }
+
+  suspend fun restore(context: Context, repository: ProviderRepository, uri: Uri): BackupResult = withContext(Dispatchers.IO) {
+    val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: throw IOException()
+    restoreText(context, repository, text)
+  }
+
+  suspend fun restoreText(context: Context, repository: ProviderRepository, text: String): BackupResult = withContext(Dispatchers.IO) {
+    val root = try { JSONObject(text) } catch (_: JSONException) { throw ImportException("This is not a Nil Player backup") }
+    val list = root.optJSONArray("providers") ?: throw ImportException("This is not a Nil Player backup")
+    // Grows as providers are added, so a link listed twice in one backup is only added once.
+    val known = repository.allProviders().map { sourceKey(it.source) }.toMutableSet()
+    var restored = 0
+    var duplicates = 0
+    var failed = 0
+    for (i in 0 until list.length()) {
+      val item = list.optJSONObject(i)
+      val source = item?.optString("source").orEmpty()
+      if (item == null || source.isBlank()) { failed++; continue }
+      if (sourceKey(source) in known) { duplicates++; continue }
+      try {
+        val provider = Provider(
+          name = item.optString("name").ifBlank { source },
+          sourceType = SourceType.URL,
+          source = source,
+          logoType = LogoType.entries.firstOrNull { it.name == item.optString("logoType") } ?: LogoType.DEFAULT,
+          logoValue = if (item.isNull("logoValue")) null else item.optString("logoValue"),
+          isFavourite = item.optBoolean("isFavourite"),
+          updateMinutes = item.optInt("updateMinutes"),
+          userAgentMode = UserAgentMode.entries.firstOrNull { it.name == item.optString("userAgentMode") } ?: UserAgentMode.SOURCE,
+          userAgent = if (item.isNull("userAgent")) null else item.optString("userAgent").ifBlank { null },
+        )
+        val id = repository.save(provider, PlaylistLoader.load(context, provider))
+        val favourites = item.optJSONArray("favourites")
+        if (favourites != null) {
+          val refs = (0 until favourites.length()).mapNotNull { favourites.optJSONObject(it) }
+            .map { FavouriteRef(it.optString("name"), it.optString("url")) }
+          repository.restoreFavourites(id, refs)
+        }
+        UpdateWorker.schedule(context, id, provider.updateMinutes)
+        restored++
+        known += sourceKey(source)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        failed++
+      }
+    }
+    BackupResult(restored, duplicates, failed)
+  }
+}

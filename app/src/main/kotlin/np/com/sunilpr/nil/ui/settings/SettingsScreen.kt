@@ -1,0 +1,431 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+package np.com.sunilpr.nil.ui.settings
+
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import np.com.sunilpr.nil.NilApp
+import np.com.sunilpr.nil.R
+import np.com.sunilpr.nil.data.*
+import np.com.sunilpr.nil.player.DeviceCapabilities
+import np.com.sunilpr.nil.ui.QrExportDialog
+import np.com.sunilpr.nil.ui.QrImportDialog
+import np.com.sunilpr.nil.ui.rememberBackupFileExporter
+import np.com.sunilpr.nil.ui.rememberBackupFileImporter
+import np.com.sunilpr.nil.ui.theme.colorSchemeFor
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.TextAlign
+import np.com.sunilpr.nil.ui.batteryUnrestricted
+import np.com.sunilpr.nil.ui.notificationsAllowed
+import np.com.sunilpr.nil.ui.requestBatteryUnrestricted
+
+@Composable
+fun SettingsScreen(bottomBar: @Composable () -> Unit) {
+  val context = LocalContext.current.applicationContext
+  val scope = rememberCoroutineScope()
+  val theme by remember { context.themeMode() }.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
+  val channelGrid by remember { context.channelGrid() }.collectAsStateWithLifecycle(false)
+  val start by remember { context.startPage() }.collectAsStateWithLifecycle(StartPage.HOME)
+  val aspect by remember { context.aspectMode() }.collectAsStateWithLifecycle(AspectMode.RATIO_16_9)
+  val orientation by remember { context.orientationLock() }.collectAsStateWithLifecycle(OrientationLock.NONE)
+  val buffer by remember { context.bufferSize() }.collectAsStateWithLifecycle(BufferSize.DEFAULT)
+  val ambient by remember { context.ambientPlayback() }.collectAsStateWithLifecycle(false)
+  val background by remember { context.backgroundAudio() }.collectAsStateWithLifecycle(false)
+  val boost by remember { context.volumeBoost() }.collectAsStateWithLifecycle(false)
+  val tunneling by remember { context.tunneledPlayback() }.collectAsStateWithLifecycle(false)
+  val phoneDolby by remember { context.phoneDolbyDecoder() }.collectAsStateWithLifecycle(false)
+  val merge by remember { context.mergeDuplicates() }.collectAsStateWithLifecycle(true)
+  val decoder by remember { context.decoderMode() }.collectAsStateWithLifecycle(DecoderMode.HW)
+  val playback by remember { context.playbackOptions() }.collectAsStateWithLifecycle(PlaybackOptions())
+  val lists by remember { context.listOptions() }.collectAsStateWithLifecycle(ListOptions())
+  val exportBackup = rememberBackupFileExporter()
+  val importBackup = rememberBackupFileImporter()
+  var qrExport by rememberSaveable { mutableStateOf(false) }
+  var qrImport by rememberSaveable { mutableStateOf(false) }
+  val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
+  val immersive by remember { context.immersiveMode() }.collectAsStateWithLifecycle(false)
+  val accent by remember { context.accentScheme() }.collectAsStateWithLifecycle(AccentScheme.MATERIAL_YOU)
+  var info by rememberSaveable { mutableStateOf<InfoPage?>(null) }
+  val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+  var recheck by remember { mutableIntStateOf(0) }
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(lifecycle) {
+    val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) recheck++ }
+    lifecycle.addObserver(observer)
+    onDispose { lifecycle.removeObserver(observer) }
+  }
+  val notifications = remember(recheck) { notificationsAllowed(context) }
+  val unrestricted = remember(recheck) { batteryUnrestricted(context) }
+
+  Scaffold(
+    modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+    topBar = { LargeFlexibleTopAppBar(title = { Text("Settings") }, scrollBehavior = scroll) },
+    bottomBar = bottomBar,
+  ) { padding ->
+    Column(
+      Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Group("Appearance") {
+        SegmentedRow(R.drawable.ic_brightness, "Theme", ThemeMode.entries, theme, { it.label }) { scope.launch { context.setThemeMode(it) } }
+        SegmentedRow(
+          R.drawable.ic_grid, "Channel layout", listOf(true, false), channelGrid,
+          { if (it) "Grid" else "List" },
+        ) { scope.launch { context.setChannelGrid(it) } }
+        DialogRow(R.drawable.ic_home, "Start page", StartPage.entries, start, { it.label }) { scope.launch { context.setStartPage(it) } }
+        SwitchRow(R.drawable.ic_brightness, "Amoled black", "Pure black background in dark theme", amoled) { scope.launch { context.setAmoledBlack(it) } }
+        SwitchRow(R.drawable.ic_aspect, "Immersive mode", "Hide the navigation bar and status bar. Swipe from the edge to show them.", immersive) { scope.launch { context.setImmersiveMode(it) } }
+        AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
+      }
+
+      Group("Playback") {
+        DialogRow(R.drawable.ic_aspect, "Default aspect ratio", AspectMode.entries, aspect, { it.label }) {
+          scope.launch { context.setAspectMode(it) }
+        }
+        DialogRow(
+          R.drawable.ic_speed, "Buffer size", BufferSize.entries, buffer, { it.label },
+          note = "Small starts faster. Large copes better with a weak connection.",
+        ) { scope.launch { context.setBufferSize(it) } }
+        SwitchRow(R.drawable.ic_pip, "Auto picture in picture", null, playback.autoPip) { scope.launch { context.setFlag(Flag.AUTO_PIP, it) } }
+        SwitchRow(R.drawable.ic_tracks, "Remember last audio track", "For each channel with more than one audio track. Turning it off forgets the choices.", playback.rememberAudio) { on ->
+          scope.launch { context.setFlag(Flag.REMEMBER_AUDIO, on) }
+          if (!on) np.com.sunilpr.nil.player.AudioMemory.clear(context)
+        }
+        SwitchRow(R.drawable.ic_volume, "Skip silence in audio", null, playback.skipSilence) { scope.launch { context.setFlag(Flag.SKIP_SILENCE, it) } }
+        DialogRow(R.drawable.ic_rotate, "Player screen orientation", OrientationLock.entries, orientation, { it.label }) {
+          scope.launch { context.setOrientationLock(it) }
+        }
+        SwitchRow(R.drawable.ic_volume, "Volume gesture", null, playback.volumeGesture) { scope.launch { context.setFlag(Flag.VOLUME_GESTURE, it) } }
+        SwitchRow(R.drawable.ic_brightness, "Brightness gesture", null, playback.brightnessGesture) { scope.launch { context.setFlag(Flag.BRIGHTNESS_GESTURE, it) } }
+        SwitchRow(R.drawable.ic_timer, "Keep recent history", "Adds a Recently Played category. Turning it off clears the list.", playback.keepRecent) { on ->
+          scope.launch {
+            context.setFlag(Flag.KEEP_RECENT, on)
+            if (!on) (context as NilApp).repository.clearRecents()
+          }
+        }
+        DialogRow(R.drawable.ic_play, "Resume playback", ResumeMode.entries, playback.resume, { it.label }) { scope.launch { context.setResumeMode(it) } }
+        SkipRow(playback.skipSeconds) { scope.launch { context.setSkipSeconds(it) } }
+        SwitchRow(R.drawable.ic_pip, "Ambient mode", "Soft glow around the video", ambient) { scope.launch { context.setAmbientPlayback(it) } }
+        SwitchRow(R.drawable.ic_play, "Play in background", "Keep sound on when the screen is off", background) { scope.launch { context.setBackgroundAudio(it) } }
+        SwitchRow(R.drawable.ic_volume, "Volume up to 125%", "Allow swiping past 100%", boost) { scope.launch { context.setVolumeBoost(it) } }
+      }
+
+      Group("Playlist and channels") {
+        SwitchRow(R.drawable.ic_list, "Show channel URL", null, lists.showUrl) { scope.launch { context.setFlag(Flag.SHOW_URL, it) } }
+        SwitchRow(R.drawable.ic_grid, "Hide channel image", null, lists.hideChannelImage) { scope.launch { context.setFlag(Flag.HIDE_IMAGE, it) } }
+        SwitchRow(R.drawable.ic_refresh, "Playlist cache", "Off reloads the playlist each time you open it", lists.playlistCache) { scope.launch { context.setFlag(Flag.PLAYLIST_CACHE, it) } }
+        SwitchRow(R.drawable.ic_home, "Logo cache", "Keep channel logos on this phone", lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
+        SwitchRow(R.drawable.ic_home, "Provider logo cache", null, lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
+        SwitchRow(R.drawable.ic_list, "Merge duplicate channels", "Show each channel once", merge) { scope.launch { context.setMergeDuplicates(it) } }
+      }
+
+      Group("Advanced video and render") {
+        DialogRow(R.drawable.ic_decoder, "Select decoder", DecoderMode.entries, decoder, { it.label }) { scope.launch { context.setDecoderMode(it) } }
+        if (DeviceCapabilities.supportsTunneling) {
+          SwitchRow(R.drawable.ic_decoder, "Enable tunneling", "Smoother HDR and audio sync", tunneling) { scope.launch { context.setTunneledPlayback(it) } }
+        }
+        SwitchRow(R.drawable.ic_aspect, "Frame rate check", "Match the screen to the video frame rate", playback.frameRateCheck) { scope.launch { context.setFlag(Flag.FRAME_RATE_CHECK, it) } }
+        if (DeviceCapabilities.dolbyAudioFormats.isNotEmpty()) {
+          SwitchRow(R.drawable.ic_volume, "Use phone's Dolby decoder", "For Dolby Atmos. Off uses FFmpeg", phoneDolby) { scope.launch { context.setPhoneDolbyDecoder(it) } }
+        }
+      }
+
+      Group("Subtitles") {
+        ActionRow(R.drawable.ic_tracks, "Subtitle style", "Opens Android caption settings") {
+          try {
+            context.startActivity(Intent(Settings.ACTION_CAPTIONING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          } catch (_: Exception) {
+            Toast.makeText(context, "Caption settings are not available", Toast.LENGTH_SHORT).show()
+          }
+        }
+      }
+
+      Group("Backup") {
+        ActionRow(R.drawable.ic_list, "Export providers", "Save links and favourites to a file") {
+          exportBackup()
+        }
+        ActionRow(R.drawable.ic_refresh, "Import providers", "Add providers from a backup file") { importBackup() }
+        ActionRow(R.drawable.ic_qr, "Export via QR", "Show a QR code another phone can scan") { qrExport = true }
+        ActionRow(R.drawable.ic_qr, "Import via QR", "Scan a QR code from another phone") { qrImport = true }
+      }
+
+      Group("Background updates") {
+        ActionRow(
+          R.drawable.ic_info, "Notifications",
+          if (notifications) "Allowed" else "Off",
+        ) {
+          context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+              .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+          )
+        }
+        ActionRow(
+          R.drawable.ic_refresh, "Battery usage",
+          if (unrestricted) "Unrestricted" else "Restricted",
+        ) { requestBatteryUnrestricted(context) }
+      }
+
+      Group("About") {
+        InfoPage.entries.forEach { page -> ActionRow(R.drawable.ic_info, page.title, if (page == InfoPage.ABOUT) appVersion(context) else null) { info = page } }
+        ActionRow(R.drawable.ic_refresh, "Show welcome and setup again", "Replays the usage policy and setup pages") {
+          scope.launch { context.setAcceptedPolicyVersion(0) }
+        }
+      }
+    }
+  }
+  info?.let { InfoSheet(it, onDismiss = { info = null }) }
+  if (qrExport) QrExportDialog { qrExport = false }
+  if (qrImport) QrImportDialog { qrImport = false }
+}
+
+@Composable
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+  Column(Modifier.padding(horizontal = 16.dp)) {
+    Text(
+      title,
+      style = MaterialTheme.typography.titleSmall,
+      color = MaterialTheme.colorScheme.primary,
+      modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp),
+    )
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+      Column(Modifier.padding(vertical = 4.dp), content = content)
+    }
+  }
+}
+
+@Composable
+private fun RowBase(
+  @DrawableRes icon: Int,
+  title: String,
+  summary: String?,
+  modifier: Modifier = Modifier,
+  trailing: (@Composable () -> Unit)? = null,
+) {
+  Row(
+    modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+  ) {
+    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.bodyLarge)
+      if (summary != null) {
+        Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+    trailing?.invoke()
+  }
+}
+
+@Composable
+private fun ActionRow(@DrawableRes icon: Int, title: String, summary: String?, onClick: () -> Unit) {
+  RowBase(icon, title, summary, Modifier.clickable(onClick = onClick))
+}
+
+@Composable
+private fun SwitchRow(@DrawableRes icon: Int, title: String, summary: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+  RowBase(
+    icon, title, summary,
+    Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+  ) { Switch(checked = checked, onCheckedChange = null) }
+}
+
+@Composable
+private fun <T> SegmentedRow(
+  @DrawableRes icon: Int,
+  title: String,
+  options: List<T>,
+  selected: T,
+  label: (T) -> String,
+  onSelect: (T) -> Unit,
+) {
+  Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(title, style = MaterialTheme.typography.bodyLarge)
+    }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+      options.forEachIndexed { i, option ->
+        SegmentedButton(
+          selected = option == selected,
+          onClick = { onSelect(option) },
+          shape = SegmentedButtonDefaults.itemShape(i, options.size),
+        ) { Text(label(option)) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun <T> DialogRow(
+  @DrawableRes icon: Int,
+  title: String,
+  options: List<T>,
+  selected: T,
+  label: (T) -> String,
+  note: String? = null,
+  onSelect: (T) -> Unit,
+) {
+  var open by rememberSaveable { mutableStateOf(false) }
+  RowBase(icon, title, label(selected), Modifier.clickable { open = true })
+  if (open) {
+    AlertDialog(
+      onDismissRequest = { open = false },
+      title = { Text(title) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          note?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+          }
+          options.forEach { option ->
+            Row(
+              Modifier
+                .fillMaxWidth()
+                .selectable(selected = option == selected, role = Role.RadioButton) { onSelect(option); open = false }
+                .heightIn(min = 48.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              RadioButton(selected = option == selected, onClick = null)
+              Text(label(option), style = MaterialTheme.typography.bodyLarge)
+            }
+          }
+        }
+      },
+      confirmButton = {
+        FilledTonalButton(onClick = { open = false }, shapes = ButtonDefaults.shapes()) { Text("Close") }
+      },
+    )
+  }
+}
+
+@Composable
+private fun SkipRow(seconds: Int, onSelect: (Int) -> Unit) {
+  var open by rememberSaveable { mutableStateOf(false) }
+  val presets = listOf(5, 10, 15, 20, 25, 30)
+  RowBase(R.drawable.ic_forward, "Fast forward and rewind", "$seconds seconds", Modifier.clickable { open = true })
+  if (open) {
+    var isCustom by rememberSaveable { mutableStateOf(seconds !in presets) }
+    var custom by rememberSaveable { mutableStateOf(if (seconds in presets) "" else seconds.toString()) }
+    AlertDialog(
+      onDismissRequest = { open = false },
+      title = { Text("Fast forward and rewind") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          presets.forEach { value ->
+            Row(
+              Modifier.fillMaxWidth().selectable(selected = !isCustom && seconds == value, role = Role.RadioButton) { onSelect(value); open = false }.padding(vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              RadioButton(selected = !isCustom && seconds == value, onClick = null)
+              Text("$value seconds")
+            }
+          }
+          Row(
+            Modifier.fillMaxWidth().selectable(selected = isCustom, role = Role.RadioButton) { isCustom = true }.padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            RadioButton(selected = isCustom, onClick = null)
+            Text("Custom")
+          }
+          if (isCustom) {
+            OutlinedTextField(
+              value = custom,
+              onValueChange = { custom = it.filter(Char::isDigit).take(3) },
+              label = { Text("Seconds") },
+              singleLine = true,
+              keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+              modifier = Modifier.fillMaxWidth(),
+            )
+          }
+        }
+      },
+      confirmButton = {
+        if (isCustom) {
+          TextButton(onClick = { custom.toIntOrNull()?.takeIf { it in 1..600 }?.let { onSelect(it); open = false } }) { Text("Save") }
+        }
+      },
+      dismissButton = { TextButton(onClick = { open = false }) { Text("Close") } },
+    )
+  }
+}
+
+@Composable
+internal fun AccentPicker(selected: AccentScheme, onSelect: (AccentScheme) -> Unit) {
+  val context = LocalContext.current
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      Icon(painterResource(R.drawable.ic_brightness), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text("Colour scheme", style = MaterialTheme.typography.bodyLarge)
+    }
+    AccentScheme.entries.chunked(4).forEach { line ->
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        line.forEach { option ->
+          val scheme = remember(option, dark) { colorSchemeFor(context, option, dark) }
+          val isSelected = option == selected
+          Column(
+            Modifier
+              .weight(1f)
+              .clip(MaterialTheme.shapes.large)
+              .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
+              .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(
+              Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(scheme.primary)
+                .border(if (isSelected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
+              contentAlignment = Alignment.Center,
+            ) {
+              if (isSelected) Icon(painterResource(R.drawable.ic_check), null, tint = scheme.onPrimary)
+            }
+            Text(
+              option.label,
+              style = MaterialTheme.typography.labelSmall,
+              maxLines = 1,
+              textAlign = TextAlign.Center,
+            )
+          }
+        }
+      }
+    }
+  }
+}

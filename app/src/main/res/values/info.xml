@@ -1,0 +1,32 @@
+<resources>
+    <string name="source_url" translatable="false">https://github.com/sunilprregmi/nil/</string>
+    <string name="contact_email" translatable="false"></string>
+    <string name="issues_url" translatable="false">https://github.com/sunilprregmi/nil/issues</string>
+    <string name="privacy_url" translatable="false">https://github.com/sunilprregmi/nil/blob/main/docs/PRIVACY.md</string>
+    <string name="license_url" translatable="false">https://www.gnu.org/licenses/gpl-3.0.html</string>
+    <string-array name="usage_policy">
+        <item>Use Nil Player only with playlists and streams you have the right to watch.</item>
+        <item>Nil Player includes no channels, playlists, streams or keys. Everything you play comes from sources you add yourself.</item>
+        <item>You are responsible for the content you open and for following the laws where you live. The developer does not control or endorse third-party content.</item>
+        <item>Do not use the app to bypass paywalls, DRM or access controls you are not entitled to use.</item>
+    </string-array>
+    <string-array name="privacy_summary">
+        <item>No accounts, ads, analytics or tracking. The developer collects nothing.</item>
+        <item>Your providers, channels, favourites and settings stay on this phone. Android backup is off.</item>
+        <item>The app connects only to the addresses you add and those inside your playlists, so those servers can see your IP address.</item>
+    </string-array>
+    <string-array name="disclaimer">
+        <item>Nil Player is only a media player. It does not include, provide, sell or recommend any channels, playlists, streams or DRM keys.</item>
+        <item>You add your own playlists. You are responsible for having the right to watch the content in them and for following the laws that apply where you are.</item>
+        <item>The developer does not control third-party content and is not responsible for it. The app comes with no warranty.</item>
+    </string-array>
+    <string-array name="privacy_policy">
+        <item>Nil Player has no accounts, ads or analytics, and the developer does not collect your data.</item>
+        <item>Stored on your phone: your providers (name, playlist link or file, logo), channels (including any stream headers and DRM details from the playlist), favourites and settings, and, only if you turn on Keep recent history, the list of channels you played recently (off by default; turning it off clears it). With Remember last audio track on (the default), the audio track you pick for a channel is also kept; turning it off clears these. App backup is turned off. Uninstalling the app or clearing its data removes them.</item>
+        <item>Network connections: the app connects to the addresses you add and those inside your playlists, to load playlists, logos, streams and DRM licences. Those servers can see your IP address and any headers or tokens the playlist asks the app to send. Their own privacy policies apply. Android\'s DRM system may also contact its provider, such as Google for Widevine.</item>
+        <item>Some links use plain http, which others on the network can read.</item>
+        <item>Files: the app reads only the playlist files you pick, and writes a backup file only where you choose.</item>
+        <item>The Samples page downloads a list of public test streams from github.com. Nothing about you is sent except what any web request reveals, such as your IP address.</item>
+        <item>The app is not directed at children. This policy may change with new versions.</item>
+    </string-array>
+</resources>

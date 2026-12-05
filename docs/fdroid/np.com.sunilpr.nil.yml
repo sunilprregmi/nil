@@ -1,0 +1,28 @@
+# Draft for https://gitlab.com/fdroid/fdroiddata (metadata/np.com.sunilpr.nil.yml).
+# Do not submit before the source repository is public and a tag v2.2.3 exists.
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+AuthorName: Sunil Prasad Regmi
+WebSite: https://sunilprasad.com.np
+SourceCode: https://github.com/sunilprregmi/nil
+IssueTracker: https://github.com/sunilprregmi/nil/issues
+
+AutoName: Nil Player
+
+RepoType: git
+Repo: https://github.com/sunilprregmi/nil.git
+
+Builds:
+  - versionName: 2.2.3
+    versionCode: 223
+    commit: v2.2.3
+    subdir: app
+    output: build/outputs/apk/release/app-universal-release-unsigned.apk
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 2.2.3
+CurrentVersionCode: 223
