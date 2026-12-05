@@ -18,8 +18,8 @@ Rules checked against https://f-droid.org/en/docs/Inclusion_Policy/ and https://
 | Libraries from Maven Central or Google Maven only | `gradle/libs.versions.toml` |
 
 ## Still yours to do
-1. **Screenshots.** Both stores want them. Put 2 to 8 PNG or JPG files in `fastlane/metadata/android/en-US/images/phoneScreenshots/` (1.png, 2.png, ...). Use the Samples page or your own test stream. Do not use screenshots of real broadcasters' channels or logos.
-2. **Publish the source**, push a tag `v2.2.3`, and keep `versionCode` and `versionName` in step with the tag.
+1. **Screenshots.** Done: `fastlane/metadata/android/en-US/images/phoneScreenshots/` (made with public test streams).
+2. **Publish the source**, push a tag, and keep `versionCode` and `versionName` in step with the tag. Done for v2.2.4.
 3. **Contact email.** `contact_email` in `res/values/info.xml` is empty, so the About page shows none. Add one if you want it shown.
 4. **APK size.** IzzyOnDroid uses about 30 MB per APK as a rule of thumb. The bundled FFmpeg decoder adds native code for every CPU type. If `app-release.apk` is larger, turn on R8 (`isMinifyEnabled = true`, keep rule in `docs/FFMPEG.md`) and test, or build per-ABI APKs.
 5. **Check the FFmpeg and RTMP licences.** The decoder is GPL-3.0 and the app is GPL-3.0, which is compatible. Dolby and DTS patents are a separate question (see `docs/FFMPEG.md`). Not legal advice.
@@ -29,10 +29,16 @@ Rules checked against https://f-droid.org/en/docs/Inclusion_Policy/ and https://
 - Their policy says apps containing LLM-generated code are rejected. Parts of this project were written with an AI assistant, so be open about that and check how they treat it before you apply.
 
 ## F-Droid
-- Merge request to https://gitlab.com/fdroid/fdroiddata using `docs/fdroid/np.com.sunilpr.nil.yml` as the start.
-- F-Droid builds from source on its own servers and signs with its own key unless reproducible builds are set up. People cannot update an F-Droid build over a Github build, or the reverse.
-- The build uses Android Gradle Plugin 9.1 and compileSdk 37; check that their build servers have these, or the build will fail there.
+- Merge request: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60747, metadata in `docs/fdroid/np.com.sunilpr.nil.yml`. The pipeline passes.
+- F-Droid builds from source on its own servers (Debian, JDK 21, Gradle from `gradle-wrapper.properties`) and signs with its own key. People cannot update an F-Droid build over a GitHub build, or the reverse.
+- Build rules learned from the pipeline:
+  - The scanner rejects the Gradle foojay toolchain resolver, so `settings.gradle.kts` must not use it.
+  - Do not set `jvmToolchain(...)`: the server has only JDK 21 and cannot download another one. Java and Kotlin output stays at 17 through `compileOptions`.
+  - `commit:` must be the full hash, and `output:` is relative to `subdir`.
+  - `rewritemeta` wants the keys in a fixed order and a newline at the end of the file (LF, no BOM).
 - Anti-features: none known. The app connects only to addresses the user adds.
+- Parts of this project were written with an AI assistant. F-Droid's interim generative AI policy allows this if a human reviews and tests the result.
+- For a new release: bump `versionCode` and `versionName`, add `changelogs/<versionCode>.txt`, push the tag. `AutoUpdateMode: Version` picks up new tags by itself.
 
 ## Libraries that ship in the APK
 | Library | Licence |

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.4 (224)
+Build changes for F-Droid. No changes to the app.
+
+- Removed the Gradle toolchain resolver plugin and the JVM toolchain setting, so the app builds with the JDK that F-Droid provides.
+
 ## 2.2.3 (223)
 Initial release.
 

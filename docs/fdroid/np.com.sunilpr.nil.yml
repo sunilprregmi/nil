@@ -1,5 +1,5 @@
-# Draft for https://gitlab.com/fdroid/fdroiddata (metadata/np.com.sunilpr.nil.yml).
-# Do not submit before the source repository is public and a tag v2.2.3 exists.
+# Submitted to https://gitlab.com/fdroid/fdroiddata as MR !60747 (metadata/np.com.sunilpr.nil.yml).
+# This copy is for reference. `commit` is the full hash of tag v2.2.4.
 Categories:
   - Multimedia
 License: GPL-3.0-or-later
@@ -14,15 +14,15 @@ RepoType: git
 Repo: https://github.com/sunilprregmi/nil.git
 
 Builds:
-  - versionName: 2.2.3
-    versionCode: 223
-    commit: v2.2.3
+  - versionName: 2.2.4
+    versionCode: 224
+    commit: 236c72eeec64d19efa1b158fc041d59db491e59f
     subdir: app
-    output: build/outputs/apk/release/app-universal-release-unsigned.apk
     gradle:
       - yes
+    output: build/outputs/apk/release/app-universal-release-unsigned.apk
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 2.2.3
-CurrentVersionCode: 223
+CurrentVersion: 2.2.4
+CurrentVersionCode: 224

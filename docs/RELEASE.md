@@ -24,8 +24,8 @@ Repository secrets (Settings, Secrets and variables, Actions): `KEYSTORE_BASE64`
 
 Set `versionName` and `versionCode`, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, commit, then push the tag:
 ```powershell
-git tag v2.2.3
-git push origin v2.2.3
+git tag v2.2.4
+git push origin v2.2.4
 ```
 `.github/workflows/release.yml` tests, builds, signs and publishes one APK per CPU type plus a universal APK.
 
