@@ -2,9 +2,9 @@
 
 package np.com.sunilpr.nil.player
 
-import androidx.annotation.OptIn
 import android.content.Context
 import android.media.MediaDrm
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -30,7 +30,6 @@ sealed interface Prepared {
 
 object StreamFactory {
   fun createPlayer(context: Context, preferPhoneAudio: Boolean = false, decoder: np.com.sunilpr.nil.data.DecoderMode = np.com.sunilpr.nil.data.DecoderMode.HW, buffer: np.com.sunilpr.nil.data.BufferSize = np.com.sunilpr.nil.data.BufferSize.DEFAULT): ExoPlayer {
-
     val renderers = DefaultRenderersFactory(context)
       .setExtensionRendererMode(
         if (preferPhoneAudio) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
@@ -88,7 +87,6 @@ object StreamFactory {
       !channel.streamUrl.lowercase().let { it.startsWith("rtsp://") || it.startsWith("rtmp") }
 
   fun create(context: Context, channel: Channel, assumeMime: String? = null): Prepared {
-
     val userAgent = channel.headers.entries.firstOrNull { it.key.equals("user-agent", ignoreCase = true) }?.value
     val http = DefaultHttpDataSource.Factory()
       .setAllowCrossProtocolRedirects(true)

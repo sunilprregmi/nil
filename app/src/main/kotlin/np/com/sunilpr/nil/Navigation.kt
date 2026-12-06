@@ -2,39 +2,39 @@
 
 package np.com.sunilpr.nil
 
+import android.widget.Toast
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.launch
-import np.com.sunilpr.nil.data.setLastProvider
-import np.com.sunilpr.nil.ui.search.SearchScreen
-import np.com.sunilpr.nil.ui.samples.SamplesScreen
-import np.com.sunilpr.nil.ui.stream.StreamScreen
-import np.com.sunilpr.nil.ui.stream.streamName
-import np.com.sunilpr.nil.data.Channel
-import np.com.sunilpr.nil.ui.settings.SettingsScreen
-import np.com.sunilpr.nil.ui.channels.ChannelsScreen
-import np.com.sunilpr.nil.ui.home.HomeScreen
-import np.com.sunilpr.nil.ui.player.PlayerScreen
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import np.com.sunilpr.nil.ui.provider.AddProviderScreen
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import android.widget.Toast
-import np.com.sunilpr.nil.data.Backup
-import np.com.sunilpr.nil.data.SourceType
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.launch
+import np.com.sunilpr.nil.data.Backup
+import np.com.sunilpr.nil.data.Channel
+import np.com.sunilpr.nil.data.SourceType
+import np.com.sunilpr.nil.data.setLastProvider
+import np.com.sunilpr.nil.ui.channels.ChannelsScreen
+import np.com.sunilpr.nil.ui.home.HomeScreen
+import np.com.sunilpr.nil.ui.player.PlayerScreen
+import np.com.sunilpr.nil.ui.provider.AddProviderScreen
+import np.com.sunilpr.nil.ui.samples.SamplesScreen
+import np.com.sunilpr.nil.ui.search.SearchScreen
+import np.com.sunilpr.nil.ui.settings.SettingsScreen
+import np.com.sunilpr.nil.ui.stream.StreamScreen
+import np.com.sunilpr.nil.ui.stream.streamName
 
 @Composable
 fun MainNavigation(start: List<NavKey>) {

@@ -6,6 +6,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
+import androidx.paging.filter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,15 +15,20 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.data.Channel
+import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.PlaylistLoader
 import np.com.sunilpr.nil.data.Provider
+import np.com.sunilpr.nil.data.hiddenGroups
 import np.com.sunilpr.nil.data.listOptions
+import np.com.sunilpr.nil.data.lockState
 import np.com.sunilpr.nil.data.mergeDuplicates
 import np.com.sunilpr.nil.data.playbackOptions
+import np.com.sunilpr.nil.data.restrictedGroups
 
 data class Filters(val group: String? = null, val search: String = "", val favouritesOnly: Boolean = false, val recentOnly: Boolean = false)
 
@@ -32,21 +38,28 @@ class ChannelsViewModel(application: Application, private val providerId: Long) 
   private val _filters = MutableStateFlow(Filters())
   val filters = _filters.asStateFlow()
   private val merge = application.mergeDuplicates()
-  val channels = combine(_filters, merge) { filters, merged -> filters to merged }
+  private val restricted = application.restrictedGroups()
+  val channels = combine(_filters, merge, restricted) { filters, merged, hide -> Triple(filters, merged, hide) }
     .distinctUntilChanged()
-    .flatMapLatest { (it, merged) ->
-      if (it.recentOnly) repository.recentPages(providerId, it.search.trim())
+    .flatMapLatest { (it, merged, hide) ->
+      val pages = if (it.recentOnly) repository.recentPages(providerId, it.search.trim())
       else repository.channelPages(providerId, it.group, it.search.trim(), it.favouritesOnly, merged)
+      if (hide.isEmpty()) pages else pages.map { data -> data.filter { c -> ParentalLock.key(providerId, c.group) !in hide } }
     }
     .cachedIn(viewModelScope)
 
-  val groups = combine(repository.observeGroups(providerId), merge) { groups, merged ->
+  val allGroups = combine(repository.observeGroups(providerId), merge) { groups, merged ->
     if (merged) groups.filterNot { it.equals("All", ignoreCase = true) } else groups
   }
 
+  val groups = combine(allGroups, application.hiddenGroups()) { groups, hidden ->
+    groups.filterNot { ParentalLock.key(providerId, it) in hidden }
+  }
+
+  val lockState = application.lockState()
+
   val hasFavourites = repository.observeHasFavourites(providerId)
 
-  /** True when "Keep recent history" is on and something has been played. */
   val hasRecents = combine(repository.observeHasRecents(providerId), application.playbackOptions()) { any, options ->
     any && options.keepRecent
   }.distinctUntilChanged()

@@ -19,7 +19,6 @@ class BackupResult(val restored: Int, val duplicates: Int, val failed: Int) {
 }
 
 object Backup {
-  /** The form of a playlist link used to spot duplicates: scheme and host ignore case, the rest does not. */
   fun sourceKey(source: String): String {
     val text = source.trim()
     val schemeEnd = text.indexOf("://")
@@ -33,7 +32,6 @@ object Backup {
       text.substring(hostEnd)
   }
 
-  /** Builds the backup document. Only playlists from a URL are included, because files on this phone can't be opened elsewhere. */
   suspend fun build(repository: ProviderRepository): Pair<JSONObject, Int> {
     val list = JSONArray()
     repository.allProviders().filter { it.sourceType == SourceType.URL }.forEach { p ->
@@ -70,7 +68,7 @@ object Backup {
   suspend fun restoreText(context: Context, repository: ProviderRepository, text: String): BackupResult = withContext(Dispatchers.IO) {
     val root = try { JSONObject(text) } catch (_: JSONException) { throw ImportException("This is not a Nil Player backup") }
     val list = root.optJSONArray("providers") ?: throw ImportException("This is not a Nil Player backup")
-    // Grows as providers are added, so a link listed twice in one backup is only added once.
+
     val known = repository.allProviders().map { sourceKey(it.source) }.toMutableSet()
     var restored = 0
     var duplicates = 0

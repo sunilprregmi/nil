@@ -10,7 +10,6 @@ enum class AspectMode(val label: String, val ratio: Float? = null) {
   RATIO_4_3("4:3", 4f / 3f),
 }
 
-/** Material You follows the wallpaper. The rest are fixed colour schemes built from a hue. */
 enum class AccentScheme(val label: String, val hue: Float? = null) {
   MATERIAL_YOU("Material You"),
   BLUE("Blue", 217f),

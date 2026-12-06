@@ -33,7 +33,7 @@ object M3uParser {
   fun parse(lines: Sequence<String>): List<ParsedChannel> {
     val result = mutableListOf<ParsedChannel>()
     var entry = Entry()
-    // A ClearKey JSON licence pasted on several lines: keep reading until its braces close.
+
     var pending: StringBuilder? = null
     for (raw in lines) {
       var line = raw.trim().removePrefix("\uFEFF")
@@ -50,8 +50,6 @@ object M3uParser {
       when {
         line.isEmpty() -> Unit
         line.startsWith("#EXTINF", ignoreCase = true) -> {
-
-          // Options listed before the #EXTINF line still belong to this channel, so only a finished entry is dropped.
           if (entry.hasInfo) {
             noUrl(entry)?.let(result::add)
             entry = Entry()
@@ -66,7 +64,6 @@ object M3uParser {
         line.startsWith("#") -> Unit
         else -> {
           if (!isStreamLine(line) && !entry.hasInfo && line.contains("\",")) {
-            // A broken entry that lost its #EXTINF start: keep what follows the last attribute as the name.
             entry.hasInfo = true
             entry.name = cleanName(line.substringAfterLast("\",").trim())
           } else if (entry.hasInfo) {
@@ -94,7 +91,6 @@ object M3uParser {
     return schemes.any { url.startsWith(it, ignoreCase = true) && url.length > it.length }
   }
 
-  /** A channel the playlist lists without any stream: kept (with an empty URL) so it can be shown and flagged. */
   private fun noUrl(entry: Entry): ParsedChannel? {
     if (entry.name.isBlank()) return null
     return ParsedChannel(entry.name, entry.logo, entry.group ?: "Ungrouped", "", entry.headers.toMap(), null, null, emptyMap())
@@ -102,7 +98,6 @@ object M3uParser {
 
   private val trailingNumbers = Regex("""(\s*\(\d{1,3}\)){2,}\s*$""")
 
-  /** Some generators append "(2) (2) (2) …" to names to keep them unique; drop that run. */
   private fun cleanName(name: String) = name.replace(trailingNumbers, "").trim().ifEmpty { name }
 
   private fun readInfo(line: String, entry: Entry) {
@@ -116,7 +111,7 @@ object M3uParser {
     }
     var head = if (comma >= 0) line.substring(0, comma) else line
     var title = if (comma >= 0) line.substring(comma + 1).trim() else ""
-    // "…group-title="x",-1 tvg-id="",Name": a second attribute block before the real name.
+
     while (true) {
       var q = false
       var next = -1
@@ -158,13 +153,11 @@ object M3uParser {
       "inputstream.adaptive.stream_headers" -> readHeaders(value, entry.headers)
       "inputstream.adaptive.license_type" -> entry.drmType = drmName(value)
       "inputstream.adaptive.drm_legacy" -> {
-        // drm_legacy=org.w3.clearkey|kid:key (or a licence URL, or the JSON licence)
         val scheme = value.substringBefore('|')
         entry.drmType = drmName(scheme)
         value.substringAfter('|', "").takeIf { it.isNotEmpty() }?.let { entry.drmLicense = it }
       }
       "inputstream.adaptive.license_key" -> {
-
         val parts = value.split('|')
         entry.drmLicense = parts[0].ifEmpty { null }
         parts.getOrNull(1)?.let { readHeaders(it, entry.drmHeaders) }
@@ -200,7 +193,7 @@ object M3uParser {
   private fun toChannel(line: String, entry: Entry): ParsedChannel? {
     val url = line.substringBefore('|').trim()
     if (schemes.none { url.startsWith(it, ignoreCase = true) && url.length > it.length }) return null
-    // TiviMate style: url|drmScheme=clearkey&drmLicense=<kid:key, JSON or licence URL>, next to any header options.
+
     val options = linkedMapOf<String, String>()
     readHeaders(line.substringAfter('|', ""), options)
     var drmType = entry.drmType

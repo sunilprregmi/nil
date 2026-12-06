@@ -21,10 +21,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import coil3.compose.AsyncImage
-import coil3.toBitmap
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.toBitmap
 
 @Composable
 fun CircleImage(rawModel: String?, @DrawableRes fallback: Int, modifier: Modifier = Modifier, ambient: Boolean = true, providerLogo: Boolean = false) {

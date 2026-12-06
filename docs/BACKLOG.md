@@ -1,7 +1,6 @@
 # Backlog
 
 Not done yet:
-- Parental lock (PIN for groups) and hiding groups.
 - Channel sorting (needs a stored position column so zapping order stays the same).
 - Casting.
 - Translations: user-facing text is still in Kotlin, not strings.xml.

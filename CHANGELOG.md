@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.2 (227)
+Parental lock and auto retry.
+
+- Parental lock: set a PIN, then lock groups (they ask for the PIN to open) or hide them (they are not shown at all). Locked and hidden groups stay out of All, Favourites, Recently Played, search and the player's channel list until you unlock. The lock button is at the top of every playlist, and the PIN can be changed or removed in Settings.
+- Auto retry: when a channel stops because of a network problem, the player counts down and tries again by itself. Choose Off, 5, 10, 15 or 20 seconds, or your own time, in Settings. The default is 5 seconds.
+- Tidier code and line endings.
+
 ## 2.3.1 (226)
 ClearKey JSON and a panel fix.
 

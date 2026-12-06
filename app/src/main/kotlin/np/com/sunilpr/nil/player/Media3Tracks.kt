@@ -14,7 +14,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Every playable audio track, in the order the Tracks panel lists them. */
 internal fun audioTracks(tracks: Tracks): List<Pair<Tracks.Group, Int>> =
   tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
     (0 until group.length).filter { group.isTrackSupported(it) }.map { group to it }
@@ -44,7 +43,6 @@ internal fun buildMedia3Sections(
       (0 until group.length).filter { group.isTrackSupported(it) }.map { group to it }
     }
     if (entries.size < minTracks) {
-
       val none = if (type == C.TRACK_TYPE_TEXT) "No subtitles in this stream" else "No $noun track in this stream"
       return TrackSection(title, listOf(TrackOption(none, false, info = true)))
     }
@@ -60,8 +58,7 @@ internal fun buildMedia3Sections(
       C.TRACK_TYPE_AUDIO -> player.audioFormat
       else -> null
     }
-    // Adaptive streams mark every variant of the group as selected, so the variant that is actually
-    // playing is found from the renderer's format: by id, else by size/layout and the closest bitrate.
+
     val selectedIdx = entries.indices.filter { entries[it].first.isTrackSelected(entries[it].second) }
     fun format(i: Int) = entries[i].first.getTrackFormat(entries[i].second)
     fun sameKind(f: Format, p: Format) = when (type) {

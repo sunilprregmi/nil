@@ -5,24 +5,28 @@ package np.com.sunilpr.nil.ui.settings
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -33,20 +37,19 @@ import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.*
 import np.com.sunilpr.nil.player.DeviceCapabilities
+import np.com.sunilpr.nil.ui.ConfirmRemovePinDialog
+import np.com.sunilpr.nil.ui.NewPinDialog
+import np.com.sunilpr.nil.ui.PinDialog
 import np.com.sunilpr.nil.ui.QrExportDialog
 import np.com.sunilpr.nil.ui.QrImportDialog
-import np.com.sunilpr.nil.ui.rememberBackupFileExporter
-import np.com.sunilpr.nil.ui.rememberBackupFileImporter
-import np.com.sunilpr.nil.ui.theme.colorSchemeFor
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.style.TextAlign
 import np.com.sunilpr.nil.ui.batteryUnrestricted
 import np.com.sunilpr.nil.ui.notificationsAllowed
+import np.com.sunilpr.nil.ui.rememberBackupFileExporter
+import np.com.sunilpr.nil.ui.rememberBackupFileImporter
 import np.com.sunilpr.nil.ui.requestBatteryUnrestricted
+import np.com.sunilpr.nil.ui.theme.colorSchemeFor
+
+private enum class LockStep { NEW, CHECK_CHANGE, CHECK_REMOVE, REMOVE }
 
 @Composable
 fun SettingsScreen(bottomBar: @Composable () -> Unit) {
@@ -74,6 +77,9 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
   val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
   val immersive by remember { context.immersiveMode() }.collectAsStateWithLifecycle(false)
   val accent by remember { context.accentScheme() }.collectAsStateWithLifecycle(AccentScheme.MATERIAL_YOU)
+  val lock by remember { context.lockState() }.collectAsStateWithLifecycle(LockState())
+  val lockOpen by ParentalLock.unlocked.collectAsStateWithLifecycle()
+  var lockStep by rememberSaveable { mutableStateOf<LockStep?>(null) }
   var info by rememberSaveable { mutableStateOf<InfoPage?>(null) }
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -135,6 +141,7 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         }
         DialogRow(R.drawable.ic_play, "Resume playback", ResumeMode.entries, playback.resume, { it.label }) { scope.launch { context.setResumeMode(it) } }
         SkipRow(playback.skipSeconds) { scope.launch { context.setSkipSeconds(it) } }
+        AutoRetryRow(playback.autoRetrySeconds) { scope.launch { context.setAutoRetrySeconds(it) } }
         SwitchRow(R.drawable.ic_pip, "Ambient mode", "Soft glow around the video", ambient) { scope.launch { context.setAmbientPlayback(it) } }
         SwitchRow(R.drawable.ic_play, "Play in background", "Keep sound on when the screen is off", background) { scope.launch { context.setBackgroundAudio(it) } }
         SwitchRow(R.drawable.ic_volume, "Volume up to 125%", "Allow swiping past 100%", boost) { scope.launch { context.setVolumeBoost(it) } }
@@ -157,6 +164,18 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         SwitchRow(R.drawable.ic_aspect, "Frame rate check", "Match the screen to the video frame rate", playback.frameRateCheck) { scope.launch { context.setFlag(Flag.FRAME_RATE_CHECK, it) } }
         if (DeviceCapabilities.dolbyAudioFormats.isNotEmpty()) {
           SwitchRow(R.drawable.ic_volume, "Use phone's Dolby decoder", "For Dolby Atmos. Off uses FFmpeg", phoneDolby) { scope.launch { context.setPhoneDolbyDecoder(it) } }
+        }
+      }
+
+      Group("Parental lock") {
+        if (!lock.pinSet) {
+          ActionRow(R.drawable.ic_lock, "Set a PIN", "Then lock or hide groups from a playlist's lock button") { lockStep = LockStep.NEW }
+        } else {
+          ActionRow(R.drawable.ic_lock, "Change PIN", null) { lockStep = LockStep.CHECK_CHANGE }
+          ActionRow(R.drawable.ic_lock, "Remove PIN", "Opens all groups again") { lockStep = LockStep.CHECK_REMOVE }
+          if (lockOpen) {
+            ActionRow(R.drawable.ic_lock, "Lock now", "Locked and hidden groups are put away") { ParentalLock.lockNow() }
+          }
         }
       }
 
@@ -203,6 +222,27 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         }
       }
     }
+  }
+  when (lockStep) {
+    LockStep.NEW -> NewPinDialog(onDismiss = { lockStep = null }, onDone = {})
+    LockStep.CHECK_CHANGE -> PinDialog(
+      title = "Change PIN",
+      message = "Enter your current PIN.",
+      confirmLabel = "Next",
+      onDismiss = { if (lockStep == LockStep.CHECK_CHANGE) lockStep = null },
+      onSubmit = { context.verifyPin(it) },
+      onSuccess = { lockStep = LockStep.NEW },
+    )
+    LockStep.CHECK_REMOVE -> PinDialog(
+      title = "Remove PIN",
+      message = "Enter your current PIN.",
+      confirmLabel = "Next",
+      onDismiss = { if (lockStep == LockStep.CHECK_REMOVE) lockStep = null },
+      onSubmit = { context.verifyPin(it) },
+      onSuccess = { lockStep = LockStep.REMOVE },
+    )
+    LockStep.REMOVE -> ConfirmRemovePinDialog(onDismiss = { lockStep = null })
+    null -> Unit
   }
   info?.let { InfoSheet(it, onDismiss = { info = null }) }
   if (qrExport) QrExportDialog { qrExport = false }
@@ -377,6 +417,66 @@ private fun SkipRow(seconds: Int, onSelect: (Int) -> Unit) {
       confirmButton = {
         if (isCustom) {
           TextButton(onClick = { custom.toIntOrNull()?.takeIf { it in 1..600 }?.let { onSelect(it); open = false } }) { Text("Save") }
+        }
+      },
+      dismissButton = { TextButton(onClick = { open = false }) { Text("Close") } },
+    )
+  }
+}
+
+@Composable
+private fun AutoRetryRow(seconds: Int, onSelect: (Int) -> Unit) {
+  var open by rememberSaveable { mutableStateOf(false) }
+  val presets = listOf(0, 5, 10, 15, 20)
+  fun name(value: Int) = if (value == 0) "Off" else "$value seconds"
+  RowBase(R.drawable.ic_refresh, "Auto retry", name(seconds), Modifier.clickable { open = true })
+  if (open) {
+    var isCustom by rememberSaveable { mutableStateOf(seconds !in presets) }
+    var custom by rememberSaveable { mutableStateOf(if (seconds in presets) "" else seconds.toString()) }
+    AlertDialog(
+      onDismissRequest = { open = false },
+      title = { Text("Auto retry") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          Text(
+            "When a channel stops because of a network problem, try again after this long.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(Modifier.height(8.dp))
+          presets.forEach { value ->
+            Row(
+              Modifier.fillMaxWidth().selectable(selected = !isCustom && seconds == value, role = Role.RadioButton) { onSelect(value); open = false }.padding(vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              RadioButton(selected = !isCustom && seconds == value, onClick = null)
+              Text(name(value))
+            }
+          }
+          Row(
+            Modifier.fillMaxWidth().selectable(selected = isCustom, role = Role.RadioButton) { isCustom = true }.padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            RadioButton(selected = isCustom, onClick = null)
+            Text("Custom")
+          }
+          if (isCustom) {
+            OutlinedTextField(
+              value = custom,
+              onValueChange = { custom = it.filter(Char::isDigit).take(3) },
+              label = { Text("Seconds (1 to 300)") },
+              singleLine = true,
+              keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+              modifier = Modifier.fillMaxWidth(),
+            )
+          }
+        }
+      },
+      confirmButton = {
+        if (isCustom) {
+          TextButton(onClick = { custom.toIntOrNull()?.takeIf { it in 1..300 }?.let { onSelect(it); open = false } }) { Text("Save") }
         }
       },
       dismissButton = { TextButton(onClick = { open = false }) { Text("Close") } },

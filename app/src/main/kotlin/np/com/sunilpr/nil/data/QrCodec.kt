@@ -7,10 +7,6 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.random.Random
 
-/**
- * Splits a backup into text pieces that each fit in one QR code (most backups need just one), and puts them back together.
- * A piece looks like `NIL1:<session>:<number>/<total>:<data>`; the data is gzip + base64url.
- */
 object QrCodec {
   private const val PREFIX = "NIL1"
   private const val CHUNK = 2400

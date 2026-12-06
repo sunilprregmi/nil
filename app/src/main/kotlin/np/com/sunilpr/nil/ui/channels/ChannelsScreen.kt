@@ -2,7 +2,6 @@
 
 package np.com.sunilpr.nil.ui.channels
 
-import np.com.sunilpr.nil.ui.ScrollingText
 import android.app.Application
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -17,20 +16,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import np.com.sunilpr.nil.data.channelGrid
-import np.com.sunilpr.nil.data.setChannelGrid
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
+import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.R
-import np.com.sunilpr.nil.data.Channel
+import np.com.sunilpr.nil.data.LockState
+import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.SourceType
+import np.com.sunilpr.nil.data.channelGrid
+import np.com.sunilpr.nil.data.setChannelGrid
+import np.com.sunilpr.nil.data.unlockWithPin
+import np.com.sunilpr.nil.ui.GroupLockDialog
+import np.com.sunilpr.nil.ui.NewPinDialog
+import np.com.sunilpr.nil.ui.PinDialog
+import np.com.sunilpr.nil.ui.ScrollingText
 
 @Composable
 fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit) {
@@ -39,6 +42,13 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
   val channels = viewModel.channels.collectAsLazyPagingItems()
   val filters by viewModel.filters.collectAsStateWithLifecycle()
   val groups by remember { viewModel.groups }.collectAsStateWithLifecycle(emptyList())
+  val allGroups by remember { viewModel.allGroups }.collectAsStateWithLifecycle(emptyList())
+  val lockState by remember { viewModel.lockState }.collectAsStateWithLifecycle(LockState())
+  val unlocked by ParentalLock.unlocked.collectAsStateWithLifecycle()
+  var askPinFor by remember { mutableStateOf<String?>(null) }
+  var askUnlock by remember { mutableStateOf(false) }
+  var setPin by remember { mutableStateOf(false) }
+  var manage by remember { mutableStateOf(false) }
   val provider by viewModel.provider.collectAsStateWithLifecycle()
   val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
   val error by viewModel.error.collectAsStateWithLifecycle()
@@ -60,6 +70,11 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
     if (groups.isNotEmpty() && filters.group != null && filters.group !in groups) viewModel.setGroup(null)
   }
 
+  LaunchedEffect(unlocked, lockState) {
+    val current = filters.group
+    if (current != null && lockState.pinSet && !unlocked && ParentalLock.key(providerId, current) in lockState.locked) viewModel.setGroup(null)
+  }
+
   LaunchedEffect(hasFavourites) {
     if (hasFavourites == false && filters.favouritesOnly) viewModel.setGroup(null)
   }
@@ -76,6 +91,19 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), "Back") }
         },
         actions = {
+          IconButton(onClick = {
+            when {
+              !lockState.pinSet -> setPin = true
+              !unlocked -> askUnlock = true
+              else -> manage = true
+            }
+          }) {
+            Icon(
+              painterResource(R.drawable.ic_lock),
+              if (lockState.pinSet && !unlocked) "Unlock groups" else "Parental lock",
+              tint = if (lockState.pinSet && unlocked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            )
+          }
           IconButton(onClick = { scope.launch { appContext.setChannelGrid(!grid) } }) {
             Icon(
               painterResource(if (grid) R.drawable.ic_list else R.drawable.ic_grid),
@@ -140,10 +168,14 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           }
         }
         items(groups, key = { it }) { group ->
+          val isLocked = lockState.pinSet && !unlocked && ParentalLock.key(providerId, group) in lockState.locked
           FilterChip(
             selected = filters.group == group,
-            onClick = { viewModel.setGroup(group) },
+            onClick = { if (isLocked) askPinFor = group else viewModel.setGroup(group) },
             label = { ScrollingText(group, Modifier.widthIn(max = 140.dp)) },
+            leadingIcon = if (isLocked) {
+              { Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(FilterChipDefaults.IconSize)) }
+            } else null,
           )
         }
       }
@@ -171,6 +203,27 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           }
         }
       }
+      askPinFor?.let { target ->
+        PinDialog(
+          title = "Enter PIN",
+          message = "This group is locked.",
+          onDismiss = { askPinFor = null },
+          onSubmit = { appContext.unlockWithPin(it) },
+          onSuccess = { viewModel.setGroup(target) },
+        )
+      }
+      if (askUnlock) {
+        PinDialog(
+          title = "Unlock groups",
+          message = "Enter your PIN to show locked and hidden groups.",
+          confirmLabel = "Unlock",
+          onDismiss = { askUnlock = false },
+          onSubmit = { appContext.unlockWithPin(it) },
+          onSuccess = {},
+        )
+      }
+      if (setPin) NewPinDialog(onDismiss = { setPin = false }, onDone = { manage = true })
+      if (manage) GroupLockDialog(providerId, allGroups, lockState, onDismiss = { manage = false })
       if (provider?.sourceType == SourceType.URL) {
         PullToRefreshBox(
           isRefreshing = refreshing,

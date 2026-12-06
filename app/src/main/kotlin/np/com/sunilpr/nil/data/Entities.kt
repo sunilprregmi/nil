@@ -48,7 +48,6 @@ data class Channel(
     val isFavourite: Boolean = false,
 )
 
-/** One row per channel played (keyed like favourites, because playlist refreshes replace channel ids). */
 @Entity(
     tableName = "recents",
     primaryKeys = ["providerId", "name", "streamUrl"],
@@ -77,4 +76,5 @@ data class ChannelHit(
     val logoUrl: String?,
     val streamUrl: String,
     val isFavourite: Boolean,
+    val group: String,
 )

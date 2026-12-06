@@ -1,8 +1,8 @@
 package np.com.sunilpr.nil.data
 
 import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -94,7 +94,7 @@ enum class OrientationLock(val label: String) {
 }
 
 private val orientationLockKey = stringPreferencesKey("player_orientation_lock")
-// The old "Always play in landscape" switch. Still honoured until a screen orientation is picked.
+
 private val oldAlwaysLandscapeKey = booleanPreferencesKey("always_landscape")
 
 fun Context.orientationLock() = dataStore.data.map { prefs ->
@@ -200,6 +200,7 @@ data class PlaybackOptions(
   val skipSeconds: Int = 10,
   val keepRecent: Boolean = false,
   val rememberAudio: Boolean = true,
+  val autoRetrySeconds: Int = 5,
 )
 
 data class ListOptions(
@@ -212,6 +213,7 @@ data class ListOptions(
 
 private val resumeKey = stringPreferencesKey("resume_mode")
 private val skipSecondsKey = intPreferencesKey("skip_seconds")
+private val autoRetryKey = intPreferencesKey("auto_retry_seconds")
 
 private fun Preferences.flag(flag: Flag) = this[booleanPreferencesKey(flag.key)] ?: flag.default
 
@@ -227,6 +229,10 @@ suspend fun Context.setSkipSeconds(seconds: Int) {
   dataStore.edit { it[skipSecondsKey] = seconds.coerceIn(1, 600) }
 }
 
+suspend fun Context.setAutoRetrySeconds(seconds: Int) {
+  dataStore.edit { it[autoRetryKey] = seconds.coerceIn(0, 300) }
+}
+
 fun Context.playbackOptions() = dataStore.data.map { p ->
   PlaybackOptions(
     autoPip = p.flag(Flag.AUTO_PIP),
@@ -238,6 +244,7 @@ fun Context.playbackOptions() = dataStore.data.map { p ->
     skipSeconds = p[skipSecondsKey] ?: 10,
     keepRecent = p.flag(Flag.KEEP_RECENT),
     rememberAudio = p.flag(Flag.REMEMBER_AUDIO),
+    autoRetrySeconds = p[autoRetryKey] ?: 5,
   )
 }
 
@@ -275,10 +282,6 @@ suspend fun Context.setAccentScheme(scheme: AccentScheme) {
   dataStore.edit { it[accentKey] = scheme.name }
 }
 
-/**
- * Raise this when the usage policy or privacy policy changes in a way people must accept again.
- * The welcome and setup pages (first run) are shown again whenever the accepted version is lower.
- */
 const val POLICY_VERSION = 1
 
 private val policyVersionKey = intPreferencesKey("accepted_policy_version")

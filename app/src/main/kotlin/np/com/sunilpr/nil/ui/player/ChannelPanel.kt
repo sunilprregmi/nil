@@ -2,8 +2,6 @@
 
 package np.com.sunilpr.nil.ui.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,24 +9,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
+import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.playbackOptions
+import np.com.sunilpr.nil.data.restrictedGroups
 import np.com.sunilpr.nil.ui.CircleImage
-import kotlinx.coroutines.flow.map
 
-/** Not a real playlist group: stands for the Recently Played list. Cannot clash with a group name. */
 private const val RECENT_GROUP = "\u0000recent"
 
 @Composable
@@ -44,7 +37,9 @@ internal fun ChannelPanel(
   val repository = remember { (context.applicationContext as NilApp).repository }
   val groups by remember(providerId) { repository.observeGroups(providerId) }.collectAsStateWithLifecycle(emptyList())
 
+  val restricted by remember { context.applicationContext.restrictedGroups() }.collectAsStateWithLifecycle(emptySet())
   var group by rememberSaveable { mutableStateOf<String?>(currentGroup) }
+  LaunchedEffect(restricted) { group?.let { if (ParentalLock.key(providerId, it) in restricted) group = null } }
   val keepRecent by remember { context.applicationContext.playbackOptions().map { it.keepRecent } }.collectAsStateWithLifecycle(false)
   val hasRecents by remember(providerId) { repository.observeHasRecents(providerId) }.collectAsStateWithLifecycle(false)
   val showRecent = keepRecent && hasRecents
@@ -52,9 +47,12 @@ internal fun ChannelPanel(
   val channels by remember(providerId, group) {
     if (group == RECENT_GROUP) repository.observeRecentChannels(providerId) else repository.observeProviderChannels(providerId, group)
   }.collectAsStateWithLifecycle(emptyList())
+  val visibleChannels = remember(channels, restricted) {
+    if (restricted.isEmpty()) channels else channels.filter { ParentalLock.key(providerId, it.group) !in restricted }
+  }
   val listState = rememberLazyListState()
-  LaunchedEffect(group, channels.isNotEmpty()) {
-    val index = channels.indexOfFirst { it.id == currentId }
+  LaunchedEffect(group, visibleChannels.isNotEmpty()) {
+    val index = visibleChannels.indexOfFirst { it.id == currentId }
     if (index >= 0) listState.scrollToItem(index)
   }
 
@@ -65,7 +63,7 @@ internal fun ChannelPanel(
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        val names = listOf<String?>(null) + listOfNotNull(RECENT_GROUP.takeIf { showRecent }) + groups.filterNot { it.equals("All", ignoreCase = true) }
+        val names = listOf<String?>(null) + listOfNotNull(RECENT_GROUP.takeIf { showRecent }) + groups.filterNot { it.equals("All", ignoreCase = true) || ParentalLock.key(providerId, it) in restricted }
         items(names, key = { it ?: "" }) { name ->
           PanelRow(
             when (name) { null -> "All"; RECENT_GROUP -> "Recently Played"; else -> name },
@@ -82,7 +80,7 @@ internal fun ChannelPanel(
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        items(channels, key = { it.id }) { channel ->
+        items(visibleChannels, key = { it.id }) { channel ->
           PanelRow(
             channel.name,
             { onSelect(channel.id) },

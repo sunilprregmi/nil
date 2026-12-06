@@ -2,7 +2,7 @@
 
 package np.com.sunilpr.nil.ui.channels
 
-import np.com.sunilpr.nil.ui.ScrollingText
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -16,12 +16,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.border
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.Provider
-import np.com.sunilpr.nil.ui.provider.ProviderLogo
 import np.com.sunilpr.nil.ui.CircleImage
 import np.com.sunilpr.nil.ui.LocalListOptions
+import np.com.sunilpr.nil.ui.ScrollingText
+import np.com.sunilpr.nil.ui.provider.ProviderLogo
 
 @Composable
 internal fun ChannelItem(

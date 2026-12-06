@@ -25,7 +25,6 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       notify(provider, "Updated ${provider.name}: found ${channels.size} channels", "Playlist updated")
       Result.success()
     } catch (e: IOException) {
-
       if (runAttemptCount < 3) Result.retry() else {
         notify(provider, "Couldn't update the playlist")
         Result.success()

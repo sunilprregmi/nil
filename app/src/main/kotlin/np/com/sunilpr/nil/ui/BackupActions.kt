@@ -11,7 +11,6 @@ import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.data.Backup
 import np.com.sunilpr.nil.data.ImportException
 
-/** Returns a function that opens the file picker and restores providers from the chosen backup file. */
 @Composable
 fun rememberBackupFileImporter(onBusy: (Boolean) -> Unit = {}, onDone: (String) -> Unit = {}): () -> Unit {
   val context = LocalContext.current.applicationContext
@@ -32,7 +31,6 @@ fun rememberBackupFileImporter(onBusy: (Boolean) -> Unit = {}, onDone: (String) 
   return { launcher.launch(arrayOf("*/*")) }
 }
 
-/** Returns a function that opens the "save as" picker and writes a backup file. */
 @Composable
 fun rememberBackupFileExporter(): () -> Unit {
   val context = LocalContext.current.applicationContext

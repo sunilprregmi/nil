@@ -1,9 +1,5 @@
 package np.com.sunilpr.nil.ui.settings
 
-/**
- * Every third-party component that ships inside the app, with its licence and where its source lives.
- * Keep the versions in step with gradle/libs.versions.toml. CreditsTest fails when a version here is missing or stale.
- */
 data class Credit(
   val name: String,
   val version: String?,

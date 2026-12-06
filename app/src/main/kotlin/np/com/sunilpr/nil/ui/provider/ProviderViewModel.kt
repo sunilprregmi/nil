@@ -11,8 +11,8 @@ import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.data.Backup
 import np.com.sunilpr.nil.data.ImportException
 import np.com.sunilpr.nil.data.PlaylistLoader
-import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.data.Provider
+import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.data.UpdateWorker
 
 sealed interface SaveState {

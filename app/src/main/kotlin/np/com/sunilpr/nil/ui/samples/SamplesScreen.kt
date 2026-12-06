@@ -2,7 +2,6 @@
 
 package np.com.sunilpr.nil.ui.samples
 
-import np.com.sunilpr.nil.ui.ScrollingText
 import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import np.com.sunilpr.nil.R
+import np.com.sunilpr.nil.ui.ScrollingText
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray

@@ -15,32 +15,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import np.com.sunilpr.nil.data.AccentScheme
 import np.com.sunilpr.nil.data.POLICY_VERSION
 import np.com.sunilpr.nil.data.StartPage
-import np.com.sunilpr.nil.data.acceptedPolicyVersion
-import np.com.sunilpr.nil.ui.onboarding.OnboardingScreen
-import np.com.sunilpr.nil.player.DisplayFixups
 import np.com.sunilpr.nil.data.ThemeMode
+import np.com.sunilpr.nil.data.accentScheme
+import np.com.sunilpr.nil.data.acceptedPolicyVersion
+import np.com.sunilpr.nil.data.amoledBlack
+import np.com.sunilpr.nil.data.immersiveMode
 import np.com.sunilpr.nil.data.lastProvider
 import np.com.sunilpr.nil.data.listOptions
 import np.com.sunilpr.nil.data.startPage
 import np.com.sunilpr.nil.data.themeMode
-import np.com.sunilpr.nil.data.AccentScheme
-import np.com.sunilpr.nil.data.accentScheme
-import np.com.sunilpr.nil.data.amoledBlack
-import np.com.sunilpr.nil.data.immersiveMode
+import np.com.sunilpr.nil.player.DisplayFixups
+import np.com.sunilpr.nil.ui.onboarding.OnboardingScreen
 import np.com.sunilpr.nil.ui.theme.ImmersiveState
-import androidx.core.view.WindowCompat
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import np.com.sunilpr.nil.ui.theme.NilPlayerTheme
 
 class MainActivity : ComponentActivity() {
+  override fun onStop() {
+    super.onStop()
+    np.com.sunilpr.nil.data.ParentalLock.lockNow()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
@@ -76,7 +81,6 @@ class MainActivity : ComponentActivity() {
       }
       NilPlayerTheme(darkTheme = dark, accent = accent, amoled = amoled) {
         if (acceptedPolicy < POLICY_VERSION) {
-          // First run (or the policy changed): welcome, usage policy and setup before anything else.
           OnboardingScreen()
         } else {
           val listOptions by remember { listOptions() }.collectAsStateWithLifecycle(np.com.sunilpr.nil.data.ListOptions())

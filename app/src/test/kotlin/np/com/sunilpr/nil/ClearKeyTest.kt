@@ -11,7 +11,6 @@ class ClearKeyTest {
   private fun json(license: String) = ClearKey.licenseJson(license)?.toString(Charsets.UTF_8)
 
   @Test fun convertsOnePair() {
-
     assertEquals(
       """{"keys":[{"kty":"oct","k":"AAECAwQFBgcICQoLDA0ODw","kid":"ABEiM0RVZneImaq7zN3u_w"}],"type":"temporary"}""",
       json("00112233445566778899aabbccddeeff:000102030405060708090a0b0c0d0e0f"),

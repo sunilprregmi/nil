@@ -2,19 +2,14 @@
 
 package np.com.sunilpr.nil.player
 
-import androidx.annotation.OptIn
 import android.content.Context
+import android.media.audiofx.LoudnessEnhancer
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import android.media.audiofx.LoudnessEnhancer
 import androidx.media3.common.C
-import kotlin.math.log10
-import java.util.Locale
-import kotlin.math.roundToInt
 import androidx.media3.common.MimeTypes
-import androidx.media3.exoplayer.analytics.AnalyticsListener
-import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -24,9 +19,14 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import java.util.Locale
+import kotlin.math.log10
+import kotlin.math.roundToInt
 import np.com.sunilpr.nil.data.AspectMode
 import np.com.sunilpr.nil.data.Channel
 
@@ -54,17 +54,41 @@ class Media3Engine(
 
   private var switchedAt = 0L
 
-  // The remembered audio track still to be applied once the stream reports its tracks.
   private var pendingAudio: AudioChoice? = null
 
   private var reconnects = 0
 
   private val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
+  private val countdown = object : Runnable {
+    override fun run() {
+      val left = retryIn ?: return
+      if (left <= 1) {
+        retryIn = null
+        retry()
+      } else {
+        retryIn = left - 1
+        retryHandler.postDelayed(this, 1_000L)
+      }
+    }
+  }
+
+  private fun scheduleAutoRetry(e: PlaybackException) {
+    cancelAutoRetry()
+    if (autoRetrySeconds <= 0 || e.errorCode !in 2000..2999) return
+    retryIn = autoRetrySeconds
+    retryHandler.postDelayed(countdown, 1_000L)
+  }
+
+  private fun cancelAutoRetry() {
+    retryHandler.removeCallbacks(countdown)
+    retryIn = null
+  }
+
   private val listener = object : Player.Listener {
     override fun onPlaybackStateChanged(state: Int) {
       buffering = state == Player.STATE_BUFFERING
-      if (state == Player.STATE_READY) { error = null; reconnects = 0 }
+      if (state == Player.STATE_READY) { error = null; reconnects = 0; cancelAutoRetry() }
     }
 
     override fun onAudioSessionIdChanged(audioSessionId: Int) = attachEnhancer(audioSessionId)
@@ -83,7 +107,6 @@ class Media3Engine(
       val current = channel
       val recentSwitch = android.os.SystemClock.elapsedRealtime() - switchedAt < 15_000
       when {
-
         recentSwitch && (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
           e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
           e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
@@ -121,7 +144,10 @@ class Media3Engine(
           retryHandler.removeCallbacksAndMessages(null)
           retryHandler.postDelayed({ if (channel === current) start() }, 2_000L * reconnects)
         }
-        else -> error = describe(e)
+        else -> {
+          error = describe(e)
+          scheduleAutoRetry(e)
+        }
       }
     }
   }
@@ -274,7 +300,8 @@ class Media3Engine(
     guess = -1
     reconnects = 0
     retryHandler.removeCallbacksAndMessages(null)
-    // An audio pick belongs to the channel it was made on.
+    retryIn = null
+
     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
       .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
       .build()
@@ -290,6 +317,7 @@ class Media3Engine(
   private fun start() {
     val current = channel ?: return
     pendingAudio = if (rememberAudio) AudioMemory.get(context, current) else null
+    cancelAutoRetry()
     error = null
     buffering = true
     when (val prepared = StreamFactory.create(context, current, guesses.getOrNull(guess))) {
@@ -318,6 +346,7 @@ class Media3Engine(
 
   override fun release() {
     retryHandler.removeCallbacksAndMessages(null)
+    retryIn = null
     player.removeListener(listener)
     try { enhancer?.release() } catch (_: Exception) {}
     enhancer = null

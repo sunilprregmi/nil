@@ -2,14 +2,10 @@
 
 package np.com.sunilpr.nil.ui.player
 
-import np.com.sunilpr.nil.ui.ScrollingText
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,14 +16,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
 import np.com.sunilpr.nil.R
-import np.com.sunilpr.nil.data.DecoderMode
 import np.com.sunilpr.nil.data.OrientationLock
 import np.com.sunilpr.nil.player.PlaybackEngine
+import np.com.sunilpr.nil.ui.ScrollingText
 
 internal enum class HudKind { BRIGHTNESS, VOLUME, MESSAGE }
 internal data class Hud(val kind: HudKind, val fraction: Float = 0f, val text: String = "", val boosted: Boolean = false)
@@ -156,7 +151,6 @@ internal fun PlayerControls(
             )
           }
         } else {
-
           Spacer(Modifier.size(88.dp))
         }
         if (recording) {
@@ -166,7 +160,6 @@ internal fun PlayerControls(
         }
       }
     }
-
   }
 }
 

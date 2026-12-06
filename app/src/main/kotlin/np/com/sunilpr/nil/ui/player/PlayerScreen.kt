@@ -8,9 +8,9 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import android.media.AudioManager
 import android.provider.Settings
 import android.util.Rational
 import android.view.WindowManager
@@ -29,9 +29,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,10 +42,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.util.Consumer
 import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -56,38 +55,36 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.AspectMode
-import np.com.sunilpr.nil.data.Channel
 import np.com.sunilpr.nil.data.BufferSize
+import np.com.sunilpr.nil.data.Channel
 import np.com.sunilpr.nil.data.DecoderMode
-import np.com.sunilpr.nil.data.bufferSize
-import np.com.sunilpr.nil.data.ambientPlayback
-import np.com.sunilpr.nil.data.setAmbientPlayback
-import np.com.sunilpr.nil.data.volumeBoost
-import np.com.sunilpr.nil.data.backgroundAudio
+import np.com.sunilpr.nil.data.OrientationLock
 import np.com.sunilpr.nil.data.PlaybackOptions
 import np.com.sunilpr.nil.data.ResumeMode
-import np.com.sunilpr.nil.data.playbackOptions
-import np.com.sunilpr.nil.player.ResumeStore
-import np.com.sunilpr.nil.player.PlaybackService
-import np.com.sunilpr.nil.data.OrientationLock
-import np.com.sunilpr.nil.data.decoderMode
-import np.com.sunilpr.nil.data.setDecoderMode
+import np.com.sunilpr.nil.data.ambientPlayback
 import np.com.sunilpr.nil.data.aspectMode
+import np.com.sunilpr.nil.data.backgroundAudio
+import np.com.sunilpr.nil.data.bufferSize
+import np.com.sunilpr.nil.data.decoderMode
 import np.com.sunilpr.nil.data.orientationLock
+import np.com.sunilpr.nil.data.phoneDolbyDecoder
+import np.com.sunilpr.nil.data.playbackOptions
+import np.com.sunilpr.nil.data.setAmbientPlayback
+import np.com.sunilpr.nil.data.setDecoderMode
 import np.com.sunilpr.nil.data.setOrientationLock
 import np.com.sunilpr.nil.data.tunneledPlayback
-import np.com.sunilpr.nil.data.phoneDolbyDecoder
+import np.com.sunilpr.nil.data.volumeBoost
 import np.com.sunilpr.nil.player.DisplayFixups
-import np.com.sunilpr.nil.player.PlaybackEngine
 import np.com.sunilpr.nil.player.Media3Engine
+import np.com.sunilpr.nil.player.PlaybackEngine
+import np.com.sunilpr.nil.player.PlaybackService
+import np.com.sunilpr.nil.player.ResumeStore
 import np.com.sunilpr.nil.ui.theme.NilPlayerTheme
-import androidx.compose.runtime.saveable.rememberSaveable
-import kotlinx.coroutines.flow.first
-
 
 private val mainHandler = Handler(Looper.getMainLooper())
 private var pendingOrientationReset: Runnable? = null
@@ -128,7 +125,6 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
         }
       }, onBack = onBack)
       else -> {
-
         var neighbours by remember { mutableStateOf<Triple<Long, Long?, Long?>?>(null) }
         LaunchedEffect(channel.id) {
           neighbours = Triple(channel.id, repository.previousChannelId(channel), repository.nextChannelId(channel))
@@ -198,6 +194,7 @@ private fun PlayerContent(
   val engine = remember(decoder) {
     Media3Engine(context, tunneling, phoneDolby, aspectMode, decoder, buffer, options.skipSilence, options.frameRateCheck, options.rememberAudio)
   }
+  SideEffect { engine.autoRetrySeconds = options.autoRetrySeconds }
   val buffering = engine.buffering
   val isPlaying = engine.playing
   val error = engine.error
@@ -358,7 +355,6 @@ private fun PlayerContent(
   LaunchedEffect(inPip) { if (inPip) { showTracks = false; showChannels = false; showMore = false } }
   LaunchedEffect(Unit) { applyOrientation(activity, orientationLock) }
 
-  // Recently Played: remember the channel once it actually plays.
   val recentRepository = remember { (context.applicationContext as NilApp).repository }
   LaunchedEffect(channel.id, isPlaying, options.keepRecent) {
     if (options.keepRecent && isPlaying && !isSample && channel.id > 0) recentRepository.recordPlayed(channel)
@@ -433,7 +429,7 @@ private fun PlayerContent(
     applyOrientation(activity, choice)
     showHud(Hud(HudKind.MESSAGE, text = choice.label))
   }
-  // Each tap turns the screen a quarter turn on. From Auto, the first tap switches between portrait and landscape.
+
   fun rotate() = setOrientation(
     when (orientationLock) {
       OrientationLock.NONE -> if (landscape) OrientationLock.PORTRAIT else OrientationLock.LANDSCAPE
@@ -528,7 +524,6 @@ private fun PlayerContent(
       ContainedLoadingIndicator(Modifier.align(Alignment.Center).size(88.dp))
     }
 
-    // The error sits under the panels (channels, tracks, more), so opening one from an error covers it.
     val errorOverlay: @Composable BoxScope.() -> Unit = {
       error?.let { message ->
         Column(
@@ -537,6 +532,9 @@ private fun PlayerContent(
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           Text(message, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+          engine.retryIn?.let {
+            Text("Trying again in $it s", color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+          }
           if (!inPip) {
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
               if (!isSample) SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }

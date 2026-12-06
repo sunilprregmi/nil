@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.data.ChannelHit
+import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.mergeDuplicates
+import np.com.sunilpr.nil.data.restrictedGroups
 import np.com.sunilpr.nil.search.FuzzySearch
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -26,8 +28,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
   private val _query = MutableStateFlow("")
   val query = _query.asStateFlow()
 
-  private val all = combine(repository.observeAllChannels(), application.mergeDuplicates()) { channels, merge ->
-    if (merge) channels.distinctBy { Triple(it.providerId, it.name, it.streamUrl) } else channels
+  private val all = combine(repository.observeAllChannels(), application.mergeDuplicates(), application.restrictedGroups()) { channels, merge, hide ->
+    val visible = if (hide.isEmpty()) channels else channels.filter { ParentalLock.key(it.providerId, it.group) !in hide }
+    if (merge) visible.distinctBy { Triple(it.providerId, it.name, it.streamUrl) } else visible
   }
 
   val results = combine(all, _query) { channels, query -> channels to query.trim() }

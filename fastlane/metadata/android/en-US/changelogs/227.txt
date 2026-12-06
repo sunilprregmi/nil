@@ -1,0 +1,1 @@
+Parental lock: set a PIN, then lock or hide groups. Auto retry: the player tries again by itself after a network problem, every 5 seconds by default, and you can change the time in Settings. Tidier code.

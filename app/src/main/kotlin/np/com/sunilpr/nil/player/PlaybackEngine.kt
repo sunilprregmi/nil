@@ -18,6 +18,8 @@ abstract class PlaybackEngine {
   var buffering by mutableStateOf(true); protected set
 
   var error by mutableStateOf<String?>(null); protected set
+  var retryIn by mutableStateOf<Int?>(null); protected set
+  var autoRetrySeconds = 5
   var aspect by mutableFloatStateOf(16f / 9f); protected set
   var sections by mutableStateOf<List<TrackSection>>(emptyList()); protected set
 

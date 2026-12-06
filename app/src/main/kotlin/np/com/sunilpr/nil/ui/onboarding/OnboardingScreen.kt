@@ -13,11 +13,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -61,22 +61,22 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.R
+import np.com.sunilpr.nil.data.AccentScheme
 import np.com.sunilpr.nil.data.POLICY_VERSION
 import np.com.sunilpr.nil.data.ThemeMode
 import np.com.sunilpr.nil.data.accentScheme
 import np.com.sunilpr.nil.data.amoledBlack
-import np.com.sunilpr.nil.data.setAcceptedPolicyVersion
 import np.com.sunilpr.nil.data.setAccentScheme
+import np.com.sunilpr.nil.data.setAcceptedPolicyVersion
 import np.com.sunilpr.nil.data.setAmoledBlack
 import np.com.sunilpr.nil.data.setAskedBattery
 import np.com.sunilpr.nil.data.setAskedNotifications
 import np.com.sunilpr.nil.data.setThemeMode
 import np.com.sunilpr.nil.data.themeMode
-import np.com.sunilpr.nil.data.AccentScheme
 import np.com.sunilpr.nil.ui.QrImportDialog
-import np.com.sunilpr.nil.ui.rememberBackupFileImporter
 import np.com.sunilpr.nil.ui.batteryUnrestricted
 import np.com.sunilpr.nil.ui.notificationsAllowed
+import np.com.sunilpr.nil.ui.rememberBackupFileImporter
 import np.com.sunilpr.nil.ui.requestBatteryUnrestricted
 import np.com.sunilpr.nil.ui.settings.AccentPicker
 import np.com.sunilpr.nil.ui.settings.InfoPage
@@ -84,10 +84,6 @@ import np.com.sunilpr.nil.ui.settings.InfoSheet
 
 private enum class Step { WELCOME, POLICY, RESTORE, LOOK, ALLOW }
 
-/**
- * First run: welcome, usage policy and privacy (must be accepted), optional restore, look and feel, and the two optional permissions.
- * Shown again whenever [POLICY_VERSION] is raised, or from Settings, About.
- */
 @Composable
 fun OnboardingScreen() {
   val context = LocalContext.current.applicationContext
@@ -98,7 +94,7 @@ fun OnboardingScreen() {
   var accepted by rememberSaveable { mutableStateOf(false) }
   var info by rememberSaveable { mutableStateOf<InfoPage?>(null) }
   val step = steps[index.coerceIn(0, steps.lastIndex)]
-  // Held here, not in the page, so a running restore is not cancelled by the page leaving the screen.
+
   var restoring by remember { mutableStateOf(false) }
   var restoreMessage by rememberSaveable { mutableStateOf<String?>(null) }
   var qrImport by rememberSaveable { mutableStateOf(false) }
@@ -145,7 +141,6 @@ fun OnboardingScreen() {
               go(index + 1)
             } else {
               scope.launch {
-                // Whatever was chosen on the permission page is final, so the old start-up prompts stay quiet.
                 context.setAskedNotifications()
                 context.setAskedBattery()
                 context.setAcceptedPolicyVersion(POLICY_VERSION)
@@ -194,7 +189,6 @@ private fun StepDots(current: Int, count: Int, modifier: Modifier = Modifier) {
   }
 }
 
-/** Scrolling page body, centred and limited in width so it also reads well on tablets and in landscape. */
 @Composable
 private fun PageBody(content: @Composable ColumnScope.() -> Unit) {
   Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -472,7 +466,6 @@ private fun PermissionCard(@DrawableRes icon: Int, title: String, text: String, 
   }
 }
 
-/** A slowly turning scalloped "cookie" behind the app mark, in the Material 3 Expressive style. */
 @Composable
 private fun Hero(modifier: Modifier = Modifier) {
   val spin = rememberInfiniteTransition(label = "hero spin")

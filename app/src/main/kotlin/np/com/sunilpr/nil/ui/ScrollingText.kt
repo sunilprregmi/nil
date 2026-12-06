@@ -11,7 +11,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** A name on one line. It stays still when it fits and scrolls sideways when it does not. */
 @Composable
 fun ScrollingText(
   text: String,

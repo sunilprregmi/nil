@@ -4,7 +4,6 @@ import android.content.Context
 import np.com.sunilpr.nil.data.Channel
 import org.json.JSONObject
 
-/** What identifies an audio track from one play of a channel to the next. */
 data class AudioChoice(
   val language: String?,
   val label: String?,
@@ -14,10 +13,6 @@ data class AudioChoice(
   val index: Int,
 )
 
-/**
- * The position in [tracks] that best matches [saved], or null to leave the player's own choice.
- * A track with a language or name only matches by one of those, so a changed stream never switches to another language.
- */
 fun matchAudio(saved: AudioChoice, tracks: List<AudioChoice>): Int? {
   val pool = if (saved.language != null || saved.label != null) {
     tracks.indices.filter {
@@ -37,7 +32,6 @@ fun matchAudio(saved: AudioChoice, tracks: List<AudioChoice>): Int? {
   }
 }
 
-/** The last audio track picked, kept per provider and channel. Channel ids are not used: a playlist refresh replaces them. */
 object AudioMemory {
   private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("audio_tracks", Context.MODE_PRIVATE)
 
@@ -54,7 +48,6 @@ object AudioMemory {
     }
   }
 
-  /** A null [choice] forgets the channel (the user picked Auto). */
   fun put(context: Context, channel: Channel, choice: AudioChoice?) {
     val edit = prefs(context).edit()
     if (choice == null) {

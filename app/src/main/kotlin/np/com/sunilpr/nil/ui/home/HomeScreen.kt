@@ -6,17 +6,16 @@
 
 package np.com.sunilpr.nil.ui.home
 
-import np.com.sunilpr.nil.ui.ScrollingText
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,8 +35,9 @@ import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.data.homeGrid
 import np.com.sunilpr.nil.data.mergeDuplicates
 import np.com.sunilpr.nil.data.setHomeGrid
-import np.com.sunilpr.nil.ui.provider.ProviderLogo
 import np.com.sunilpr.nil.ui.QrImportDialog
+import np.com.sunilpr.nil.ui.ScrollingText
+import np.com.sunilpr.nil.ui.provider.ProviderLogo
 import np.com.sunilpr.nil.ui.rememberBackupFileImporter
 
 @Composable

@@ -21,8 +21,8 @@ android {
     applicationId = "np.com.sunilpr.nil"
     minSdk = 31
     targetSdk = 37
-    versionCode = 226
-    versionName = "2.3.1"
+    versionCode = 227
+    versionName = "2.3.2"
   }
 
   signingConfigs {
@@ -46,7 +46,7 @@ android {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
   }
-  // F-Droid and IzzyOnDroid reject APKs that carry Google's encrypted dependency list (a binary blob only Play can read).
+
   dependenciesInfo {
     includeInApk = false
     includeInBundle = false

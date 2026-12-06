@@ -2,8 +2,6 @@
 
 package np.com.sunilpr.nil.ui.player
 
-import androidx.compose.ui.text.font.FontWeight
-import np.com.sunilpr.nil.ui.ScrollingText
 import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -22,20 +20,17 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.DecoderMode
+import np.com.sunilpr.nil.ui.ScrollingText
 
-/**
- * The player panels always sit on top of video, so they use one fixed dark palette instead of the app theme.
- * Otherwise the selected row took its colour from the wallpaper (Material You) or from light mode, and the
- * same version of the app looked different on every phone.
- */
 private val PanelScheme = darkColorScheme(
   primary = Color(0xFFA8C7FA),
   onPrimary = Color(0xFF062E6F),
@@ -66,10 +61,9 @@ internal fun SidePanel(
 ) {
   val configuration = LocalConfiguration.current
   val portrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-  // Width is a share of the screen in dp, clamped, so the panel keeps the same proportions on every phone
-  // whatever its display size setting.
+
   val panelWidth = (configuration.screenWidthDp * fraction).dp.coerceIn(minWidth, maxWidth)
-  // Large system font sizes made the group names wrap and the rows grow on some phones only.
+
   val density = LocalDensity.current
   val steady = remember(density.density, density.fontScale) { Density(density.density, density.fontScale.coerceIn(0.85f, 1.15f)) }
   CompositionLocalProvider(LocalDensity provides steady) {
@@ -79,8 +73,6 @@ internal fun SidePanel(
         color = Color(0xFF0E1014).copy(alpha = 0.92f),
         contentColor = Color.White,
       ) {
-        // The panel is docked to the right edge, so only the right side (and top and bottom) can touch a notch or camera hole.
-        // Padding the left would push the content in by the cutout size for no reason.
         val insets = if (portrait) WindowInsets.safeDrawing
         else WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
         Column(Modifier.windowInsetsPadding(insets)) {

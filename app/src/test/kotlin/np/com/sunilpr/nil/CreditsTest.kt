@@ -5,9 +5,7 @@ import np.com.sunilpr.nil.ui.settings.Credits
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Fails when a library version in gradle/libs.versions.toml is not listed (or is out of date) in the in-app licence list. */
 class CreditsTest {
-  // Build tools and test libraries never ship inside the APK.
   private val notShipped = setOf(
     "ksp", "androidGradlePlugin", "androidxTest", "androidxTestExt", "androidxTestRunner",
     "androidxTestEspresso", "junit", "coroutines", "kotlin",

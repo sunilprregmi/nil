@@ -5,7 +5,6 @@ import android.os.Build
 import android.view.View
 
 object DisplayFixups {
-
   fun forVideo(activity: Activity?, playing: Boolean) {
     if (activity == null) return
     if (!playing) {
@@ -37,12 +36,10 @@ object DisplayFixups {
         window.attributes = params
       }
       if (Build.VERSION.SDK_INT >= 35) {
-
         window.setFrameRatePowerSavingsBalanced(false)
         window.decorView.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH)
       }
     } catch (_: Exception) {
-
     }
   }
 }

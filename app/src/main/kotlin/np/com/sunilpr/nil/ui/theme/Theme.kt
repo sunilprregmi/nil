@@ -14,12 +14,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import np.com.sunilpr.nil.data.AccentScheme
 
-/** Set by MainActivity so screens that change the system bars (the player) can respect immersive mode. */
 object ImmersiveState {
   @Volatile var enabled: Boolean = false
 }
@@ -60,10 +58,6 @@ private fun ColorScheme.toAmoled() = copy(
   surfaceContainerHighest = Color(0xFF222222),
 )
 
-/**
- * A colour of the given hue whose perceptual lightness (CIE L*, the same scale as Material "tone")
- * is [tone]. Using tone keeps the contrast between roles the same as the standard Material schemes.
- */
 private fun tonal(hue: Float, saturation: Float, tone: Float): Color {
   var low = 0f
   var high = 1f
