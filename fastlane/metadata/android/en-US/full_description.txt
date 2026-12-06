@@ -1,21 +1,12 @@
-Nil Player is a free, open source media player for the M3U playlists you add yourself, from a link or a file. It includes no channels, playlists or keys.
+Nil Player plays live TV streams from playlists you add yourself. It contains no ads, no tracking and no channels of its own.
 
-<b>Features</b>
-• Providers on the home page as a grid or list, each with a logo
-• Channel groups, search and favourites
-• HLS, DASH, SmoothStreaming, RTSP, RTMP and video files
-• Widevine, PlayReady and ClearKey protected streams
-• Media3 player with FFmpeg audio decoding (AC-3, E-AC-3, DTS, TrueHD)
-• Audio, subtitle and video track selection
-• Picture-in-picture, brightness and volume gestures, sleep timer
-• Material 3 Expressive design with Material You colours, light, dark and Amoled themes
-• Move providers between phones with a backup file or a QR code
-• Automatic playlist updates in the background
+Features:
+- Add providers by M3U link or file, with a name and optional logo
+- Groups, favourites, recently played and search
+- Swipe to change channel, picture in picture, brightness and volume gestures
+- Parental lock with a PIN for groups
+- Automatic retry when the network drops
+- HLS, DASH, SmoothStreaming, RTSP and RTMP, with FFmpeg audio decoding
+- Material 3 design, Android 12 and newer
 
-<b>Private by design</b>
-No accounts, no ads, no analytics. The app only connects to the addresses you add. A first-run page explains the usage policy and privacy policy, and the full texts and the list of open source libraries are always available in Settings, About.
-
-<b>Open source</b>
-Released under the GNU General Public License, version 3 or later.
-
-Only add content you have the right to watch.
+Nil Player is free software under the GNU GPL v3 or later.

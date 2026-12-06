@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.5 (230)
+Build tooling.
+
+- Gradle wrapper updated to 9.9.3.
+- Removed unnecessary safe calls in the player screen.
+
+## 2.3.4 (229)
+Smaller download.
+
+- Release builds now shrink code and resources (R8) and target 64-bit (arm64-v8a) devices only, bringing the APK under the 30 MB IzzyOnDroid limit.
+- Added fastlane title and descriptions.
+
 ## 2.3.3 (228)
 Gestures, search and a darker player.
 

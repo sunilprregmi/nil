@@ -286,8 +286,8 @@ private fun PlayerContent(
     pendingOrientationReset?.let { mainHandler.removeCallbacks(it) }
     val before = activity?.resources?.configuration?.orientation
     onDispose {
-      lightStatus?.let { controller?.isAppearanceLightStatusBars = it }
-      lightNav?.let { controller?.isAppearanceLightNavigationBars = it }
+      lightStatus?.let { controller.isAppearanceLightStatusBars = it }
+      lightNav?.let { controller.isAppearanceLightNavigationBars = it }
       DisplayFixups.forVideo(activity, false)
       if (!np.com.sunilpr.nil.ui.theme.ImmersiveState.enabled) controller?.show(WindowInsetsCompat.Type.systemBars())
       view.keepScreenOn = false

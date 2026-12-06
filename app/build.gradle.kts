@@ -21,8 +21,9 @@ android {
     applicationId = "np.com.sunilpr.nil"
     minSdk = 31
     targetSdk = 37
-    versionCode = 228
-    versionName = "2.3.3"
+    ndk { abiFilters += "arm64-v8a" }
+    versionCode = 230
+    versionName = "2.3.5"
   }
 
   signingConfigs {
@@ -38,7 +39,9 @@ android {
 
   buildTypes {
     release {
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.findByName("release")
     }
   }
