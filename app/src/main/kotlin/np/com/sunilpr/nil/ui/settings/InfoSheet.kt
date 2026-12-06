@@ -110,7 +110,7 @@ private fun CreditCard(credit: Credit) {
   }
 }
 
-/** "2.2.4 (224)" */
+/** "2.3.0 (225)" */
 @Suppress("DEPRECATION")
 fun appVersion(context: android.content.Context): String = try {
   val info = context.packageManager.getPackageInfo(context.packageName, 0)

@@ -39,7 +39,8 @@ object M3uParser {
         line.isEmpty() -> Unit
         line.startsWith("#EXTINF", ignoreCase = true) -> {
 
-          if (entry.hasInfo) entry = Entry()
+          if (entry.hasInfo) noUrl(entry)?.let(result::add)
+          entry = Entry()
           readInfo(line, entry)
         }
         line.startsWith("#EXTGRP:", ignoreCase = true) ->
@@ -49,13 +50,37 @@ object M3uParser {
         line.startsWith("#KODIPROP:", ignoreCase = true) -> readKodiProperty(line.substringAfter(':'), entry)
         line.startsWith("#") -> Unit
         else -> {
-          if (entry.hasInfo) toChannel(line, entry)?.let(result::add)
-          entry = Entry()
+          if (!isStreamLine(line) && !entry.hasInfo && line.contains("\",")) {
+            // A broken entry that lost its #EXTINF start: keep what follows the last attribute as the name.
+            entry.hasInfo = true
+            entry.name = cleanName(line.substringAfterLast("\",").trim())
+          } else if (entry.hasInfo) {
+            val channel = if (isStreamLine(line)) toChannel(line, entry) else noUrl(entry)
+            channel?.let(result::add)
+            entry = Entry()
+          }
         }
       }
     }
+    if (entry.hasInfo) noUrl(entry)?.let(result::add)
     return result
   }
+
+  private fun isStreamLine(line: String): Boolean {
+    val url = line.substringBefore('|').trim()
+    return schemes.any { url.startsWith(it, ignoreCase = true) && url.length > it.length }
+  }
+
+  /** A channel the playlist lists without any stream: kept (with an empty URL) so it can be shown and flagged. */
+  private fun noUrl(entry: Entry): ParsedChannel? {
+    if (entry.name.isBlank()) return null
+    return ParsedChannel(entry.name, entry.logo, entry.group ?: "Ungrouped", "", entry.headers.toMap(), null, null, emptyMap())
+  }
+
+  private val trailingNumbers = Regex("""(\s*\(\d{1,3}\)){2,}\s*$""")
+
+  /** Some generators append "(2) (2) (2) …" to names to keep them unique; drop that run. */
+  private fun cleanName(name: String) = name.replace(trailingNumbers, "").trim().ifEmpty { name }
 
   private fun readInfo(line: String, entry: Entry) {
     entry.hasInfo = true
@@ -66,9 +91,28 @@ object M3uParser {
       if (line[i] == '"') quoted = !quoted
       if (line[i] == ',' && !quoted) { comma = i; break }
     }
-    val head = if (comma >= 0) line.substring(0, comma) else line
+    var head = if (comma >= 0) line.substring(0, comma) else line
+    var title = if (comma >= 0) line.substring(comma + 1).trim() else ""
+    // "…group-title="x",-1 tvg-id="",Name": a second attribute block before the real name.
+    while (true) {
+      var q = false
+      var next = -1
+      for (i in title.indices) {
+        if (title[i] == '"') q = !q
+        if (title[i] == ',' && !q) { next = i; break }
+      }
+      if (next < 0) break
+      val lead = title.substring(0, next)
+      if (lead.replace(attribute, "").trim().let { it.isNotEmpty() && !it.matches(Regex("-?\\d+")) }) break
+      if (!attribute.containsMatchIn(lead) && lead.isBlank()) break
+      head += " $lead"
+      title = title.substring(next + 1).trim()
+    }
+    title = cleanName(title)
     val values = attribute.findAll(head).associate { it.groupValues[1].lowercase() to it.groupValues[2].trim() }
-    val title = if (comma >= 0) line.substring(comma + 1).trim() else ""
+    values["http-user-agent"]?.takeIf { it.isNotEmpty() }?.let { entry.headers["User-Agent"] = it }
+    (values["http-referrer"] ?: values["http-referer"])?.takeIf { it.isNotEmpty() }?.let { entry.headers["Referer"] = it }
+    values["http-origin"]?.takeIf { it.isNotEmpty() }?.let { entry.headers["Origin"] = it }
     entry.name = title.ifEmpty { values["tvg-name"].orEmpty() }
     entry.logo = values["tvg-logo"]?.ifEmpty { null }
     entry.group = values["group-title"]?.ifEmpty { null }

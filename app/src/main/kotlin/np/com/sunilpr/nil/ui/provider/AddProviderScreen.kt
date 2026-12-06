@@ -44,21 +44,21 @@ private val UPDATE_PRESETS = listOf(
 )
 
 @Composable
-fun AddProviderScreen(providerId: Long, onBack: () -> Unit) {
+fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.sunilpr.nil.EditProvider = np.com.sunilpr.nil.EditProvider()) {
   val application = LocalContext.current.applicationContext as Application
   val viewModel = viewModel { ProviderViewModel(application) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val saving = state == SaveState.Loading
-  var logoType by rememberSaveable { mutableStateOf(LogoType.DEFAULT) }
+  var logoType by rememberSaveable { mutableStateOf(if (prefill.logo.isNotEmpty()) LogoType.URL else LogoType.DEFAULT) }
   var builtIn by rememberSaveable { mutableStateOf("tv") }
-  var logoUrl by rememberSaveable { mutableStateOf("") }
+  var logoUrl by rememberSaveable { mutableStateOf(prefill.logo) }
   var originalSource by rememberSaveable { mutableStateOf("") }
   var loaded by rememberSaveable { mutableStateOf(providerId == 0L) }
-  var name by rememberSaveable { mutableStateOf("") }
-  var type by rememberSaveable { mutableStateOf(SourceType.URL) }
-  var url by rememberSaveable { mutableStateOf("") }
-  var fileUri by rememberSaveable { mutableStateOf("") }
-  var fileName by rememberSaveable { mutableStateOf("") }
+  var name by rememberSaveable { mutableStateOf(prefill.name) }
+  var type by rememberSaveable { mutableStateOf(if (prefill.file.isNotEmpty()) SourceType.FILE else SourceType.URL) }
+  var url by rememberSaveable { mutableStateOf(prefill.url) }
+  var fileUri by rememberSaveable { mutableStateOf(prefill.file) }
+  var fileName by rememberSaveable { mutableStateOf(prefill.fileName) }
   var submitted by rememberSaveable { mutableStateOf(false) }
   var updateMinutes by rememberSaveable { mutableIntStateOf(0) }
   var customUpdate by rememberSaveable { mutableStateOf(false) }

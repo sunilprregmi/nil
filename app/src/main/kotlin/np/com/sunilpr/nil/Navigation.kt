@@ -25,6 +25,12 @@ import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import android.widget.Toast
+import np.com.sunilpr.nil.data.Backup
+import np.com.sunilpr.nil.data.SourceType
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -44,6 +50,28 @@ fun MainNavigation(start: List<NavKey>) {
     }
   }
   val bar: @Composable (NavKey) -> Unit = { BottomBar(it, tab) }
+
+  val incoming by Incoming.pending.collectAsState()
+  LaunchedEffect(incoming) {
+    val link = incoming ?: return@LaunchedEffect
+    Incoming.pending.value = null
+    when (link) {
+      is IncomingLink.Problem -> Toast.makeText(context, link.text, Toast.LENGTH_LONG).show()
+      is IncomingLink.Play -> go(SamplePlayer(link.name.ifBlank { streamName(link.url) }, link.url, group = link.category.ifBlank { "Samples" }))
+      is IncomingLink.Add -> {
+        val key = Backup.sourceKey(link.url)
+        val existing = if (link.url.isEmpty()) null else
+          (context as NilApp).repository.allProviders().firstOrNull { it.sourceType == SourceType.URL && Backup.sourceKey(it.source) == key }
+        if (existing != null) {
+          Toast.makeText(context, "Already added as \"${existing.name}\"", Toast.LENGTH_LONG).show()
+          scope.launch { context.setLastProvider(existing.id) }
+          go(Channels(existing.id))
+        } else {
+          go(EditProvider(0, link.url, link.name, link.logo, link.file, link.fileName))
+        }
+      }
+    }
+  }
 
   NavDisplay(
     backStack = backStack,
@@ -68,7 +96,7 @@ fun MainNavigation(start: List<NavKey>) {
           )
         }
         entry<EditProvider> { key ->
-          AddProviderScreen(key.id, onBack = { backStack.removeLastOrNull() })
+          AddProviderScreen(key.id, onBack = { backStack.removeLastOrNull() }, prefill = key)
         }
         entry<Channels> { key ->
           ChannelsScreen(
@@ -95,7 +123,7 @@ fun MainNavigation(start: List<NavKey>) {
           PlayerScreen(
             0L,
             onBack = { backStack.removeLastOrNull() },
-            sample = Channel(id = -1, providerId = 0, name = key.name, group = "Samples", streamUrl = key.url, drmType = key.drmType, drmLicense = key.drmLicense, headers = key.headers),
+            sample = Channel(id = -1, providerId = 0, name = key.name, group = key.group, streamUrl = key.url, drmType = key.drmType, drmLicense = key.drmLicense, headers = key.headers),
           )
         }
         entry<Settings> { SettingsScreen(bottomBar = { bar(Settings) }) }

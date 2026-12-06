@@ -1,0 +1,1 @@
+Open nil:// links and .m3u/.m3u8 files from Telegram and other apps. Ambient mode toggle in the player's More panel. Duplicate playlist links are caught. Fixed Auto quality showing the lowest quality. Channels without a stream URL are shown and marked. Better handling of broken playlists.

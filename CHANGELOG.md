@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.0 (225)
+Links, file import and fixes.
+
+- Open nil:// links: nil://add?url=...&name=...&logo=... fills in the add-provider form, and nil://play?url=...&name=...&category=... plays a stream. An intent with url, name and category extras does the same.
+- Open or share .m3u and .m3u8 files to Nil Player, for example from Telegram, to import them.
+- Ambient mode can now be turned on and off from the player's More panel.
+- Adding a playlist link that is already added is now caught.
+- Fixed Auto quality showing the lowest quality instead of the one that is playing.
+- Channels without a stream URL are now listed and marked, and the player says so instead of failing.
+- Better reading of playlists with broken entries, repeated number suffixes and user agent attributes.
+
 ## 2.2.4 (224)
 Build changes for F-Droid. No changes to the app.
 

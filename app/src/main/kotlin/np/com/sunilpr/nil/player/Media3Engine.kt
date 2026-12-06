@@ -136,6 +136,18 @@ class Media3Engine(
       ) {
         this@Media3Engine.decoderName = decoderName
       }
+
+      override fun onVideoInputFormatChanged(
+        eventTime: AnalyticsListener.EventTime,
+        format: androidx.media3.common.Format,
+        decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
+      ) = refreshSections()
+
+      override fun onAudioInputFormatChanged(
+        eventTime: AnalyticsListener.EventTime,
+        format: androidx.media3.common.Format,
+        decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
+      ) = refreshSections()
     })
     scaling = initialScaling
     player.setSkipSilenceEnabled(skipSilence)

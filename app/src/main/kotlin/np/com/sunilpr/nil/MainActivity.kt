@@ -34,6 +34,8 @@ import np.com.sunilpr.nil.data.amoledBlack
 import np.com.sunilpr.nil.data.immersiveMode
 import np.com.sunilpr.nil.ui.theme.ImmersiveState
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import np.com.sunilpr.nil.ui.theme.NilPlayerTheme
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
 
     enableEdgeToEdge()
+    if (savedInstanceState == null) handleIntent(intent)
     setContent {
       val theme by remember { themeMode() }.collectAsStateWithLifecycle(null)
       val start by produceState<List<NavKey>?>(null) { value = startStack() }
@@ -84,6 +87,16 @@ class MainActivity : ComponentActivity() {
         }
       }
     }
+  }
+
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    handleIntent(intent)
+  }
+
+  private fun handleIntent(intent: android.content.Intent?) {
+    lifecycleScope.launch { Incoming.parse(applicationContext, intent)?.let { Incoming.pending.value = it } }
   }
 
   private fun applyImmersive(enabled: Boolean) {

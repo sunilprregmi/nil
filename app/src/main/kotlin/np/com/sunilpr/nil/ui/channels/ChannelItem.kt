@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -33,12 +34,14 @@ internal fun ChannelItem(
   provider: Provider? = null,
   streamUrl: String? = null,
 ) {
-  val showUrl = LocalListOptions.current.showUrl && !streamUrl.isNullOrBlank()
+  val missing = streamUrl != null && streamUrl.isBlank()
+  val showUrl = missing || (LocalListOptions.current.showUrl && !streamUrl.isNullOrBlank())
   var menu by remember(name, logoUrl) { mutableStateOf(false) }
   val action = if (favourite) "Remove from favourites" else "Add to favourites"
   val press = Modifier
     .fillMaxWidth()
     .clip(MaterialTheme.shapes.large)
+    .alpha(if (missing) 0.6f else 1f)
     .combinedClickable(onClick = onClick, onLongClickLabel = action, onLongClick = { menu = true })
     .padding(4.dp)
   Box {
@@ -103,9 +106,9 @@ private fun ChannelLogo(logoUrl: String?, favourite: Boolean, provider: Provider
 @Composable
 private fun UrlLine(url: String, align: TextAlign) {
   Text(
-    url,
+    url.ifBlank { "No stream URL" },
     style = MaterialTheme.typography.labelSmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    color = if (url.isBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
     textAlign = align,

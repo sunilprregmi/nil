@@ -162,6 +162,8 @@ internal fun MorePanel(
   onSleep: (Int) -> Unit,
   statsOn: Boolean,
   onStats: () -> Unit,
+  ambientOn: Boolean,
+  onAmbient: () -> Unit,
   decoder: DecoderMode,
   onDecoder: (DecoderMode) -> Unit,
   speed: Float,
@@ -190,6 +192,9 @@ internal fun MorePanel(
           }
           item {
             PanelRow("Stats for nerds", onStats, icon = R.drawable.ic_info, trailing = { Switch(checked = statsOn, onCheckedChange = null) })
+          }
+          item {
+            PanelRow("Ambient mode", onAmbient, icon = R.drawable.ic_brightness, supporting = "Glow from the video's edge colours", trailing = { Switch(checked = ambientOn, onCheckedChange = null) })
           }
           item {
             PanelRow("Decoder", { page = MorePage.DECODER }, icon = R.drawable.ic_decoder, supporting = decoder.label, trailing = { Chevron() })

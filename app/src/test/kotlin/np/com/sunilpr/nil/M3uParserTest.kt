@@ -52,14 +52,42 @@ class M3uParserTest {
     assertTrue(list[1].drmHeaders.isEmpty())
   }
 
-  @Test fun skipsBrokenEntries() {
+  @Test fun keepsEntriesWithoutStreamUrl() {
     val list = parse(
       "#EXTINF:-1,No url",
       "#EXTINF:-1,Bad url", "not a url",
       "https://e.com/no-info",
       "#EXTINF:-1,Good", "rtsp://e.com/live",
       "#EXTINF:-1,Cut off")
-    assertEquals(listOf("Good"), list.map { it.name })
+    assertEquals(listOf("No url", "Bad url", "Good", "Cut off"), list.map { it.name })
+    assertEquals(listOf("", "", "rtsp://e.com/live", ""), list.map { it.streamUrl })
+  }
+
+  @Test fun splitsSecondAttributeBlockBeforeName() {
+    val c = parse("""#EXTINF:-1 group-title="Live",-1 tvg-id="",Alpha Sports (720p)""", "https://e.com/a").single()
+    assertEquals("Alpha Sports (720p)", c.name)
+    assertEquals("Live", c.group)
+  }
+
+  @Test fun recoversEntryThatLostItsExtinfStart() {
+    val c = parse("""x/logo.png",[AB] Beta Channel HD""", "https://e.com/b").single()
+    assertEquals("[AB] Beta Channel HD", c.name)
+  }
+
+  @Test fun dropsRepeatedNumberSuffixes() {
+    val c = parse("#EXTINF:-1,Gamma HD (1080p) (2) (2) (2) (2)", "https://e.com/g").single()
+    assertEquals("Gamma HD (1080p)", c.name)
+    assertEquals("Delta (2)", parse("#EXTINF:-1,Delta (2)", "https://e.com/d").single().name)
+  }
+
+  @Test fun readsHttpAttributesFromExtinf() {
+    val c = parse("""#EXTINF:-1 http-user-agent="UA/2" http-referrer="https://r.com/",A""", "https://e.com/a").single()
+    assertEquals(mapOf("User-Agent" to "UA/2", "Referer" to "https://r.com/"), c.headers)
+  }
+
+  @Test fun ignoresBannerTextBeforeFirstEntry() {
+    val list = parse("*** MY LIST ***", "TOTAL : 2", "#EXTINF:-1,A", "https://e.com/a")
+    assertEquals(listOf("A"), list.map { it.name })
   }
 
   @Test fun junkGivesEmptyList() {

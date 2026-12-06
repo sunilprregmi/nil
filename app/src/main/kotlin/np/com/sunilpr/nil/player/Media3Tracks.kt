@@ -60,14 +60,21 @@ internal fun buildMedia3Sections(
       C.TRACK_TYPE_AUDIO -> player.audioFormat
       else -> null
     }
-    fun matches(f: Format) = playing == null ||
-      (f.id != null && f.id == playing.id) ||
-      (f.id == null && f.width == playing.width && f.height == playing.height && f.bitrate == playing.bitrate)
-    val anyMatch = entries.any { (g, i) -> g.isTrackSelected(i) && matches(g.getTrackFormat(i)) }
-
-    val current = entries.withIndex().firstOrNull { (_, e) ->
-      e.first.isTrackSelected(e.second) && (!anyMatch || matches(e.first.getTrackFormat(e.second)))
+    // Adaptive streams mark every variant of the group as selected, so the variant that is actually
+    // playing is found from the renderer's format: by id, else by size/layout and the closest bitrate.
+    val selectedIdx = entries.indices.filter { entries[it].first.isTrackSelected(entries[it].second) }
+    fun format(i: Int) = entries[i].first.getTrackFormat(entries[i].second)
+    fun sameKind(f: Format, p: Format) = when (type) {
+      C.TRACK_TYPE_VIDEO -> f.width == p.width && f.height == p.height
+      C.TRACK_TYPE_AUDIO -> f.channelCount == p.channelCount && f.sampleMimeType == p.sampleMimeType && f.language == p.language
+      else -> false
     }
+    val playingIndex: Int? =
+      if (playing == null) selectedIdx.singleOrNull()
+      else selectedIdx.firstOrNull { format(it).id != null && format(it).id == playing.id }
+        ?: selectedIdx.filter { sameKind(format(it), playing) }.minByOrNull { kotlin.math.abs(format(it).bitrate - playing.bitrate) }
+        ?: selectedIdx.singleOrNull()
+    val current = playingIndex?.let { IndexedValue(it, entries[it]) }
     val neutralText = if (!disableForNeutral && neutralSelected && current != null) {
       "$neutralLabel · ${label(type, current.value.first.getTrackFormat(current.value.second), current.index + 1)}"
     } else neutralLabel
@@ -83,7 +90,7 @@ internal fun buildMedia3Sections(
       val count = (used[base] ?: 0) + 1
       used[base] = count
       val text = if (count > 1) "$base ($count)" else base
-      val active = group.isTrackSelected(index) && !disabled && (!anyMatch || matches(group.getTrackFormat(index)))
+      val active = playingIndex == number && !disabled
 
       options += TrackOption(text, active && (disableForNeutral || hasOverride(type)), active) {
         onUserSwitch()

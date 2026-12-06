@@ -21,8 +21,8 @@ android {
     applicationId = "np.com.sunilpr.nil"
     minSdk = 31
     targetSdk = 37
-    versionCode = 224
-    versionName = "2.2.4"
+    versionCode = 225
+    versionName = "2.3.0"
   }
 
   signingConfigs {
@@ -42,16 +42,6 @@ android {
       signingConfig = signingConfigs.findByName("release")
     }
   }
-  // One APK per CPU type, plus a universal APK that runs on all of them.
-  splits {
-    abi {
-      isEnable = true
-      reset()
-      include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-      isUniversalApk = true
-    }
-  }
-
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17

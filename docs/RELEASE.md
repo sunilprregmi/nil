@@ -27,7 +27,7 @@ Set `versionName` and `versionCode`, add `fastlane/metadata/android/en-US/change
 git tag v2.2.4
 git push origin v2.2.4
 ```
-`.github/workflows/release.yml` tests, builds, signs and publishes one APK per CPU type plus a universal APK.
+`.github/workflows/release.yml` tests, builds, signs and publishes one universal APK.
 
 ## Play bundle
 ```powershell

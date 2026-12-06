@@ -8,7 +8,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
+import np.com.sunilpr.nil.data.Backup
+import np.com.sunilpr.nil.data.ImportException
 import np.com.sunilpr.nil.data.PlaylistLoader
+import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.data.Provider
 import np.com.sunilpr.nil.data.UpdateWorker
 
@@ -31,6 +34,12 @@ class ProviderViewModel(application: Application) : AndroidViewModel(application
     _state.value = SaveState.Loading
     viewModelScope.launch {
       _state.value = try {
+        if (provider.sourceType == SourceType.URL) {
+          val key = Backup.sourceKey(provider.source)
+          repository.allProviders()
+            .firstOrNull { it.id != provider.id && it.sourceType == SourceType.URL && Backup.sourceKey(it.source) == key }
+            ?.let { throw ImportException("This playlist is already added as \"${it.name}\"") }
+        }
         val old = if (provider.id == 0L) null else repository.getProvider(provider.id)
         val provider = if (old != null) provider.copy(isFavourite = old.isFavourite) else provider
         val id = if (old != null && old.source == provider.source && old.sourceType == provider.sourceType &&

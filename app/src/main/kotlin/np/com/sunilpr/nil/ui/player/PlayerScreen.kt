@@ -65,6 +65,7 @@ import np.com.sunilpr.nil.data.BufferSize
 import np.com.sunilpr.nil.data.DecoderMode
 import np.com.sunilpr.nil.data.bufferSize
 import np.com.sunilpr.nil.data.ambientPlayback
+import np.com.sunilpr.nil.data.setAmbientPlayback
 import np.com.sunilpr.nil.data.volumeBoost
 import np.com.sunilpr.nil.data.backgroundAudio
 import np.com.sunilpr.nil.data.PlaybackOptions
@@ -120,6 +121,12 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
           Button(onClick = onBack, shapes = ButtonDefaults.shapes()) { Text("Back") }
         }
       }
+      channel.streamUrl.isBlank() -> NoStream(channel, sample != null, onStep = { forward ->
+        scope.launch {
+          val id = if (forward) repository.nextChannelId(channel) else repository.previousChannelId(channel)
+          if (id != null) currentId = id
+        }
+      }, onBack = onBack)
       else -> {
 
         var neighbours by remember { mutableStateOf<Triple<Long, Long?, Long?>?>(null) }
@@ -167,7 +174,7 @@ private fun PlayerContent(
   savedOrientation: OrientationLock,
   savedDecoder: DecoderMode,
   buffer: BufferSize,
-  ambientOn: Boolean,
+  ambientSaved: Boolean,
   boostOn: Boolean,
   backgroundOn: Boolean,
   options: PlaybackOptions,
@@ -205,6 +212,7 @@ private fun PlayerContent(
 
   var orientationLock by rememberSaveable { mutableStateOf(savedOrientation) }
   var showMore by remember { mutableStateOf(false) }
+  var ambientOn by rememberSaveable { mutableStateOf(ambientSaved) }
   var hud by remember { mutableStateOf<Hud?>(null) }
   var hudJob by remember { mutableStateOf<Job?>(null) }
   var scrub by remember { mutableStateOf<Long?>(null) }
@@ -602,6 +610,11 @@ private fun PlayerContent(
           },
           statsOn = showStats,
           onStats = { showStats = !showStats },
+          ambientOn = ambientOn,
+          onAmbient = {
+            ambientOn = !ambientOn
+            scope.launch { context.applicationContext.setAmbientPlayback(ambientOn) }
+          },
           decoder = decoder,
           onDecoder = {
             decoder = it
@@ -633,6 +646,26 @@ private fun PlayerContent(
             if (!isSample) SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
           }
         }
+      }
+    }
+  }
+}
+
+@Composable
+private fun NoStream(channel: Channel, isSample: Boolean, onStep: (Boolean) -> Unit, onBack: () -> Unit) {
+  Box(Modifier.fillMaxSize().background(Color.Black).padding(32.dp), Alignment.Center) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+      Text(channel.name, color = Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+      Text(
+        "This playlist lists the channel without a stream URL, so there is nothing to play.",
+        color = Color.White.copy(alpha = 0.7f),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyMedium,
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!isSample) OutlinedButton(onClick = { onStep(false) }, shapes = ButtonDefaults.shapes()) { Text("Previous") }
+        Button(onClick = onBack, shapes = ButtonDefaults.shapes()) { Text("Back") }
+        if (!isSample) OutlinedButton(onClick = { onStep(true) }, shapes = ButtonDefaults.shapes()) { Text("Next") }
       }
     }
   }
