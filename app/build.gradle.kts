@@ -21,9 +21,8 @@ android {
     applicationId = "np.com.sunilpr.nil"
     minSdk = 31
     targetSdk = 37
-    ndk { abiFilters += "arm64-v8a" }
-    versionCode = 230
-    versionName = "2.3.5"
+    versionCode = 231
+    versionName = "2.3.6"
   }
 
   signingConfigs {

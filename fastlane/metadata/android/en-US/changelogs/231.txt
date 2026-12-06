@@ -1,0 +1,1 @@
+One universal APK again, for all device types, now shrunk with R8 to stay small.

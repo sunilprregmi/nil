@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.6 (231)
+Universal APK.
+
+- The release is one universal APK for all architectures (arm64-v8a, armeabi-v7a, x86, x86_64), shrunk with R8.
+
 ## 2.3.5 (230)
 Build tooling.
 
@@ -9,7 +14,7 @@ Build tooling.
 ## 2.3.4 (229)
 Smaller download.
 
-- Release builds now shrink code and resources (R8) and target 64-bit (arm64-v8a) devices only, bringing the APK under the 30 MB IzzyOnDroid limit.
+- Release builds now shrink code and resources (R8), bringing the APK under the 30 MB IzzyOnDroid limit.
 - Added fastlane title and descriptions.
 
 ## 2.3.3 (228)
