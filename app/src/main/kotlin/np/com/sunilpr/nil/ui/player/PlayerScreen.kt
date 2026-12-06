@@ -84,7 +84,6 @@ import np.com.sunilpr.nil.player.Media3Engine
 import np.com.sunilpr.nil.player.PlaybackEngine
 import np.com.sunilpr.nil.player.PlaybackService
 import np.com.sunilpr.nil.player.ResumeStore
-import np.com.sunilpr.nil.ui.theme.NilPlayerTheme
 
 private val mainHandler = Handler(Looper.getMainLooper())
 private var pendingOrientationReset: Runnable? = null
@@ -108,7 +107,8 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
   val loaded by produceState<Loaded?>(null, currentId) { value = Loaded(sample ?: repository.getChannel(currentId)) }
   val ready = setup
 
-  NilPlayerTheme(darkTheme = true) {
+  MaterialExpressiveTheme(colorScheme = PanelScheme, motionScheme = MotionScheme.expressive()) {
+   CompositionLocalProvider(LocalContentColor provides Color.White) {
     val channel = loaded?.channel
     when {
       ready == null || loaded == null -> Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) { ContainedLoadingIndicator() }
@@ -158,6 +158,7 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
       )
       }
     }
+   }
   }
 }
 
@@ -274,6 +275,10 @@ private fun PlayerContent(
     val window = activity?.window
     val controller = window?.let { WindowCompat.getInsetsController(it, view) }
     controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    val lightStatus = controller?.isAppearanceLightStatusBars
+    val lightNav = controller?.isAppearanceLightNavigationBars
+    controller?.isAppearanceLightStatusBars = false
+    controller?.isAppearanceLightNavigationBars = false
     controller?.hide(WindowInsetsCompat.Type.systemBars())
     view.keepScreenOn = true
     DisplayFixups.forVideo(activity, true)
@@ -281,6 +286,8 @@ private fun PlayerContent(
     pendingOrientationReset?.let { mainHandler.removeCallbacks(it) }
     val before = activity?.resources?.configuration?.orientation
     onDispose {
+      lightStatus?.let { controller?.isAppearanceLightStatusBars = it }
+      lightNav?.let { controller?.isAppearanceLightNavigationBars = it }
       DisplayFixups.forVideo(activity, false)
       if (!np.com.sunilpr.nil.ui.theme.ImmersiveState.enabled) controller?.show(WindowInsetsCompat.Type.systemBars())
       view.keepScreenOn = false
@@ -467,21 +474,35 @@ private fun PlayerContent(
           .pointerInput(engine, locked) {
             if (locked) return@pointerInput
             var kind = HudKind.VOLUME
+            var center = false
+            var pipDrag = 0f
             detectVerticalDragGestures(
               onDragStart = { start ->
+                center = hasPip && start.x > size.width / 3f && start.x < size.width * 2 / 3f
+                pipDrag = 0f
                 kind = if (start.x < size.width / 2) HudKind.BRIGHTNESS else HudKind.VOLUME
 
                 volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVolume.toFloat()
               },
+              onDragEnd = {
+                if (center && pipDrag > size.height * 0.12f) {
+                  try { activity?.enterPictureInPictureMode(pipParams(false)) } catch (_: IllegalStateException) {}
+                }
+              },
             ) { change, dragY ->
+              if (center) {
+                change.consume()
+                pipDrag += dragY
+                return@detectVerticalDragGestures
+              }
               val allowed = if (kind == HudKind.BRIGHTNESS) options.brightnessGesture else options.volumeGesture
               if (!allowed) return@detectVerticalDragGestures
               change.consume()
               adjust(kind, -dragY / size.height * 1.3f)
             }
           }
-          .pointerInput(engine, locked) {
-            if (locked) return@pointerInput
+          .pointerInput(engine, locked, options.swipeChannels) {
+            if (locked || !options.swipeChannels) return@pointerInput
             var moved = 0f
             detectHorizontalDragGestures(
               onDragStart = { moved = 0f },

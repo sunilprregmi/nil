@@ -186,6 +186,7 @@ enum class Flag(val key: String, val default: Boolean) {
   PROVIDER_LOGO_CACHE("provider_logo_cache", true),
   KEEP_RECENT("keep_recent", false),
   REMEMBER_AUDIO("remember_audio", true),
+  SWIPE_CHANNELS("swipe_channels", true),
 }
 
 enum class ResumeMode(val label: String) { ASK("Ask"), OFF("Off"), ON("On") }
@@ -201,6 +202,7 @@ data class PlaybackOptions(
   val keepRecent: Boolean = false,
   val rememberAudio: Boolean = true,
   val autoRetrySeconds: Int = 5,
+  val swipeChannels: Boolean = true,
 )
 
 data class ListOptions(
@@ -245,6 +247,7 @@ fun Context.playbackOptions() = dataStore.data.map { p ->
     keepRecent = p.flag(Flag.KEEP_RECENT),
     rememberAudio = p.flag(Flag.REMEMBER_AUDIO),
     autoRetrySeconds = p[autoRetryKey] ?: 5,
+    swipeChannels = p.flag(Flag.SWIPE_CHANNELS),
   )
 }
 

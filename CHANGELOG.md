@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.3 (228)
+Gestures, search and a darker player.
+
+- Swipe left or right on the video to change channel. It is on by default and can be turned off in Settings, Playback.
+- Swipe down in the middle of the video to go to picture in picture. Brightness and volume stay on the left and right sides.
+- Press and hold a group to lock it or remove its lock.
+- Merge duplicate channels now also applies to search, so each channel is listed once.
+- The player is always dark, with white icons and text, whatever theme the app uses.
+
 ## 2.3.2 (227)
 Parental lock and auto retry.
 

@@ -131,6 +131,7 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         DialogRow(R.drawable.ic_rotate, "Player screen orientation", OrientationLock.entries, orientation, { it.label }) {
           scope.launch { context.setOrientationLock(it) }
         }
+        SwitchRow(R.drawable.ic_forward, "Swipe left or right to change channel", "Swipe sideways on the video for the next or previous channel", playback.swipeChannels) { scope.launch { context.setFlag(Flag.SWIPE_CHANNELS, it) } }
         SwitchRow(R.drawable.ic_volume, "Volume gesture", null, playback.volumeGesture) { scope.launch { context.setFlag(Flag.VOLUME_GESTURE, it) } }
         SwitchRow(R.drawable.ic_brightness, "Brightness gesture", null, playback.brightnessGesture) { scope.launch { context.setFlag(Flag.BRIGHTNESS_GESTURE, it) } }
         SwitchRow(R.drawable.ic_timer, "Keep recent history", "Adds a Recently Played category. Turning it off clears the list.", playback.keepRecent) { on ->

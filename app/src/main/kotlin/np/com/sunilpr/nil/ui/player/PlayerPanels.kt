@@ -31,7 +31,7 @@ import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.DecoderMode
 import np.com.sunilpr.nil.ui.ScrollingText
 
-private val PanelScheme = darkColorScheme(
+internal val PanelScheme = darkColorScheme(
   primary = Color(0xFFA8C7FA),
   onPrimary = Color(0xFF062E6F),
   primaryContainer = Color(0xFF284777),

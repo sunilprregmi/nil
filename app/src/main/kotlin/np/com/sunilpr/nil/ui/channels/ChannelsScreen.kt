@@ -3,6 +3,8 @@
 package np.com.sunilpr.nil.ui.channels
 
 import android.app.Application
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -22,6 +24,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.LockState
@@ -29,6 +33,7 @@ import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.data.channelGrid
 import np.com.sunilpr.nil.data.setChannelGrid
+import np.com.sunilpr.nil.data.setGroupLocked
 import np.com.sunilpr.nil.data.unlockWithPin
 import np.com.sunilpr.nil.ui.GroupLockDialog
 import np.com.sunilpr.nil.ui.NewPinDialog
@@ -48,6 +53,8 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
   var askPinFor by remember { mutableStateOf<String?>(null) }
   var askUnlock by remember { mutableStateOf(false) }
   var setPin by remember { mutableStateOf(false) }
+  var afterAuth by remember { mutableStateOf<String?>(null) }
+  var groupOptions by remember { mutableStateOf<String?>(null) }
   var manage by remember { mutableStateOf(false) }
   val provider by viewModel.provider.collectAsStateWithLifecycle()
   val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
@@ -169,9 +176,16 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
         }
         items(groups, key = { it }) { group ->
           val isLocked = lockState.pinSet && !unlocked && ParentalLock.key(providerId, group) in lockState.locked
-          FilterChip(
+          LongPressChip(
             selected = filters.group == group,
             onClick = { if (isLocked) askPinFor = group else viewModel.setGroup(group) },
+            onLongClick = {
+              when {
+                !lockState.pinSet -> { afterAuth = group; setPin = true }
+                !unlocked -> { afterAuth = group; askUnlock = true }
+                else -> groupOptions = group
+              }
+            },
             label = { ScrollingText(group, Modifier.widthIn(max = 140.dp)) },
             leadingIcon = if (isLocked) {
               { Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(FilterChipDefaults.IconSize)) }
@@ -217,12 +231,35 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           title = "Unlock groups",
           message = "Enter your PIN to show locked and hidden groups.",
           confirmLabel = "Unlock",
-          onDismiss = { askUnlock = false },
+          onDismiss = { askUnlock = false; afterAuth = null },
           onSubmit = { appContext.unlockWithPin(it) },
-          onSuccess = {},
+          onSuccess = { afterAuth?.let { groupOptions = it } },
         )
       }
-      if (setPin) NewPinDialog(onDismiss = { setPin = false }, onDone = { manage = true })
+      if (setPin) NewPinDialog(
+        onDismiss = { setPin = false; afterAuth = null },
+        onDone = { afterAuth?.let { groupOptions = it } ?: run { manage = true } },
+      )
+      groupOptions?.let { target ->
+        val isLocked = ParentalLock.key(providerId, target) in lockState.locked
+        AlertDialog(
+          onDismissRequest = { groupOptions = null },
+          title = { Text(target) },
+          text = {
+            Text(
+              if (isLocked) "This group is locked. Remove the lock to open it without a PIN."
+              else "Lock this group so it needs your PIN to open. It also stays out of All, Favourites and search while locked.",
+            )
+          },
+          confirmButton = {
+            TextButton(onClick = {
+              scope.launch { appContext.setGroupLocked(providerId, target, !isLocked) }
+              groupOptions = null
+            }) { Text(if (isLocked) "Remove lock" else "Lock group") }
+          },
+          dismissButton = { TextButton(onClick = { groupOptions = null }) { Text("Cancel") } },
+        )
+      }
       if (manage) GroupLockDialog(providerId, allGroups, lockState, onDismiss = { manage = false })
       if (provider?.sourceType == SourceType.URL) {
         PullToRefreshBox(
@@ -235,4 +272,42 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
       }
     }
   }
+}
+
+@Composable
+private fun LongPressChip(
+  selected: Boolean,
+  onClick: () -> Unit,
+  onLongClick: () -> Unit,
+  label: @Composable () -> Unit,
+  leadingIcon: (@Composable () -> Unit)?,
+) {
+  val source = remember { MutableInteractionSource() }
+  var consumed by remember { mutableStateOf(false) }
+  val latestLongClick by rememberUpdatedState(onLongClick)
+  LaunchedEffect(source) {
+    var timer: Job? = null
+    source.interactions.collect { event ->
+      when (event) {
+        is PressInteraction.Press -> {
+          consumed = false
+          timer?.cancel()
+          timer = launch {
+            delay(500)
+            consumed = true
+            latestLongClick()
+          }
+        }
+        is PressInteraction.Release, is PressInteraction.Cancel -> timer?.cancel()
+        else -> Unit
+      }
+    }
+  }
+  FilterChip(
+    selected = selected,
+    onClick = { if (consumed) consumed = false else onClick() },
+    label = label,
+    leadingIcon = leadingIcon,
+    interactionSource = source,
+  )
 }

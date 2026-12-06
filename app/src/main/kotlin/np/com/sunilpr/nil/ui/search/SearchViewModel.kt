@@ -30,7 +30,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
   private val all = combine(repository.observeAllChannels(), application.mergeDuplicates(), application.restrictedGroups()) { channels, merge, hide ->
     val visible = if (hide.isEmpty()) channels else channels.filter { ParentalLock.key(it.providerId, it.group) !in hide }
-    if (merge) visible.distinctBy { Triple(it.providerId, it.name, it.streamUrl) } else visible
+    if (merge) visible.distinctBy { it.name.trim().lowercase() to it.streamUrl.trim() } else visible
   }
 
   val results = combine(all, _query) { channels, query -> channels to query.trim() }
