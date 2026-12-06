@@ -39,8 +39,11 @@ object M3uParser {
         line.isEmpty() -> Unit
         line.startsWith("#EXTINF", ignoreCase = true) -> {
 
-          if (entry.hasInfo) noUrl(entry)?.let(result::add)
-          entry = Entry()
+          // Options listed before the #EXTINF line still belong to this channel, so only a finished entry is dropped.
+          if (entry.hasInfo) {
+            noUrl(entry)?.let(result::add)
+            entry = Entry()
+          }
           readInfo(line, entry)
         }
         line.startsWith("#EXTGRP:", ignoreCase = true) ->
