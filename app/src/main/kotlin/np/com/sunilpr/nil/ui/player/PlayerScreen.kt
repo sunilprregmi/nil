@@ -528,6 +528,28 @@ private fun PlayerContent(
       ContainedLoadingIndicator(Modifier.align(Alignment.Center).size(88.dp))
     }
 
+    // The error sits under the panels (channels, tracks, more), so opening one from an error covers it.
+    val errorOverlay: @Composable BoxScope.() -> Unit = {
+      error?.let { message ->
+        Column(
+          Modifier.align(Alignment.Center).padding(32.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+          Text(message, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+          if (!inPip) {
+            Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+              if (!isSample) SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
+              FilledIconButton(onClick = engine::retry, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(88.dp)) {
+                Icon(painterResource(R.drawable.ic_refresh), "Retry", modifier = Modifier.size(44.dp))
+              }
+              if (!isSample) SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
+            }
+          }
+        }
+      }
+    }
+
     if (!inPip) {
       AnimatedVisibility(
         visible = controlsVisible,
@@ -571,6 +593,7 @@ private fun PlayerContent(
       if (showStats) {
         StatsOverlay(engine.stats, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(start = 12.dp, top = 26.dp))
       }
+      errorOverlay()
       AnimatedVisibility(
         visible = showTracks,
         enter = slideInHorizontally { it },
@@ -628,25 +651,8 @@ private fun PlayerContent(
           onClose = { showMore = false },
         )
       }
-    }
-
-    error?.let { message ->
-      Column(
-        Modifier.align(Alignment.Center).padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        Text(message, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-        if (!inPip) {
-          Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!isSample) SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
-            FilledIconButton(onClick = engine::retry, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(88.dp)) {
-              Icon(painterResource(R.drawable.ic_refresh), "Retry", modifier = Modifier.size(44.dp))
-            }
-            if (!isSample) SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
-          }
-        }
-      }
+    } else {
+      errorOverlay()
     }
   }
 }

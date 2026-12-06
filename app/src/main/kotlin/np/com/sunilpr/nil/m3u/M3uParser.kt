@@ -33,8 +33,20 @@ object M3uParser {
   fun parse(lines: Sequence<String>): List<ParsedChannel> {
     val result = mutableListOf<ParsedChannel>()
     var entry = Entry()
+    // A ClearKey JSON licence pasted on several lines: keep reading until its braces close.
+    var pending: StringBuilder? = null
     for (raw in lines) {
-      val line = raw.trim().removePrefix("﻿")
+      var line = raw.trim().removePrefix("\uFEFF")
+      val open = pending
+      if (open != null) {
+        open.append(line)
+        if (bracesOpen(open)) continue
+        line = open.toString()
+        pending = null
+      } else if (line.startsWith("#KODIPROP:", ignoreCase = true) && bracesOpen(line)) {
+        pending = StringBuilder(line)
+        continue
+      }
       when {
         line.isEmpty() -> Unit
         line.startsWith("#EXTINF", ignoreCase = true) -> {
@@ -67,6 +79,14 @@ object M3uParser {
     }
     if (entry.hasInfo) noUrl(entry)?.let(result::add)
     return result
+  }
+
+  private fun bracesOpen(text: CharSequence): Boolean {
+    var depth = 0
+    for (c in text) {
+      if (c == '{') depth++ else if (c == '}') depth--
+    }
+    return depth > 0
   }
 
   private fun isStreamLine(line: String): Boolean {

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.net.URI
+import np.com.sunilpr.nil.player.ClearKey
 
 data class StreamRequest(
   val url: String,
@@ -66,6 +67,8 @@ fun StreamScreen(onPlay: (StreamRequest) -> Unit, bottomBar: @Composable () -> U
 
   val valid = url.trim().let { it.startsWith("http://", true) || it.startsWith("https://", true) || it.startsWith("rtsp://", true) || it.startsWith("rtmp", true) }
 
+  val licenseOk = drm != DrmChoice.CLEARKEY || license.isBlank() || ClearKey.isUrl(license.trim()) || ClearKey.licenseJson(license) != null
+
   Scaffold(
     topBar = { TopAppBar(title = { Text("Stream") }) },
     bottomBar = bottomBar,
@@ -103,8 +106,12 @@ fun StreamScreen(onPlay: (StreamRequest) -> Unit, bottomBar: @Composable () -> U
       if (drm != DrmChoice.NONE) {
         OutlinedTextField(
           value = license,
-          onValueChange = { license = it },
-          label = { Text(if (drm == DrmChoice.CLEARKEY) "Licence URL or kid:key" else "Licence URL") },
+          onValueChange = { license = it; showError = false },
+          label = { Text(if (drm == DrmChoice.CLEARKEY) "Licence URL, kid:key or JSON keys" else "Licence URL") },
+          isError = showError && !licenseOk,
+          supportingText = if (showError && !licenseOk) {
+            { Text("These keys are not valid. Use kid:key in hex or the JSON {\"keys\":[…]}.") }
+          } else null,
           modifier = Modifier.fillMaxWidth(),
         )
       }
@@ -130,7 +137,7 @@ fun StreamScreen(onPlay: (StreamRequest) -> Unit, bottomBar: @Composable () -> U
 
       Button(
         onClick = {
-          if (!valid) {
+          if (!valid || !licenseOk) {
             showError = true
           } else {
             val headers = linkedMapOf<String, String>()

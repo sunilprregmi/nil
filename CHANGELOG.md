@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.1 (226)
+ClearKey JSON and a panel fix.
+
+- ClearKey keys in JSON form ({"keys":[{"kty":"oct","k":"…","kid":"…"}],"type":"temporary"}) now work in playlists, even when the JSON is spread over several lines, and in the Stream screen, which also checks the keys before playing.
+- Fixed the channel, track and More panels opening behind the player error message.
+
 ## 2.3.0 (225)
 Links, file import and fixes.
 

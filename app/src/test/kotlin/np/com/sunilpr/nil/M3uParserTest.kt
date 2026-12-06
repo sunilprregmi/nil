@@ -116,6 +116,27 @@ class M3uParserTest {
     assertEquals(json, c.drmLicense)
   }
 
+  @Test fun readsClearKeyJsonSpreadOverSeveralLines() {
+    val c = parse(
+      "#EXTINF:-1,A",
+      "#KODIPROP:inputstream.adaptive.license_type=clearkey",
+      "#KODIPROP:inputstream.adaptive.license_key={",
+      "  \"keys\": [",
+      "    {",
+      "      \"kty\": \"oct\",",
+      "      \"k\": \"FmY0xnWCPCNaSpRG-tUuTQ\",",
+      "      \"kid\": \"nrQFDeRLSAKTLifXUIPiZg\"",
+      "    }",
+      "  ],",
+      "  \"type\": \"temporary\"",
+      "}",
+      "https://e.com/a.mpd").single()
+    assertEquals("clearkey", c.drmType)
+    assertEquals("A", c.name)
+    assertEquals("https://e.com/a.mpd", c.streamUrl)
+    assertTrue(c.drmLicense!!.contains("FmY0xnWCPCNaSpRG-tUuTQ"))
+  }
+
   @Test fun readsDrmLegacyProperty() {
     val c = parse(
       "#EXTINF:-1,A",

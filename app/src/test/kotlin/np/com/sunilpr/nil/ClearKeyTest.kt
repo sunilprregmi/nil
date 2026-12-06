@@ -70,6 +70,25 @@ class ClearKeyTest {
     assertNull(json("""{"notkeys":1}"""))
   }
 
+  @Test fun readsPrettyPrintedW3cJson() {
+    val text = json("""
+      {
+        "keys": [
+          {
+            "kty": "oct",
+            "k": "FmY0xnWCPCNaSpRG-tUuTQ",
+            "kid": "nrQFDeRLSAKTLifXUIPiZg"
+          }
+        ],
+        "type": "temporary"
+      }
+    """)
+    assertEquals(
+      """{"keys":[{"kty":"oct","k":"FmY0xnWCPCNaSpRG-tUuTQ","kid":"nrQFDeRLSAKTLifXUIPiZg"}],"type":"temporary"}""",
+      text,
+    )
+  }
+
   @Test fun detectsUrls() {
     assertTrue(ClearKey.isUrl("https://license.example/key"))
     assertTrue(!ClearKey.isUrl("0011:2233"))
