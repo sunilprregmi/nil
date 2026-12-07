@@ -60,6 +60,7 @@ object M3uParser {
 
           if (entry.hasInfo && entry.group == null) entry.group = line.substringAfter(':').trim().ifEmpty { null }
         line.startsWith("#EXTVLCOPT:", ignoreCase = true) -> readVlcOption(line.substringAfter(':'), entry)
+        line.startsWith("#EXTHTTP:", ignoreCase = true) -> readHttpJson(line.substringAfter(':'), entry)
         line.startsWith("#KODIPROP:", ignoreCase = true) -> readKodiProperty(line.substringAfter(':'), entry)
         line.startsWith("#") -> Unit
         else -> {
@@ -75,7 +76,15 @@ object M3uParser {
       }
     }
     if (entry.hasInfo) noUrl(entry)?.let(result::add)
-    return result
+    return dropShadowedNoUrl(result)
+  }
+
+  // A playlist can list the same channel twice: once with a working link and once with the
+  // link commented out. The empty copy only shows "No stream URL", so it is dropped when a
+  // playable channel with the same name exists. Channels with no link at all are kept.
+  private fun dropShadowedNoUrl(channels: List<ParsedChannel>): List<ParsedChannel> {
+    val playable = channels.filter { it.streamUrl.isNotEmpty() }.mapTo(hashSetOf()) { it.name.lowercase() }
+    return channels.filter { it.streamUrl.isNotEmpty() || it.name.lowercase() !in playable }
   }
 
   private fun bracesOpen(text: CharSequence): Boolean {
@@ -143,14 +152,30 @@ object M3uParser {
       "http-user-agent" -> entry.headers["User-Agent"] = value
       "http-referrer", "http-referer" -> entry.headers["Referer"] = value
       "http-origin" -> entry.headers["Origin"] = value
+      "http-cookie" -> entry.headers["Cookie"] = value
     }
   }
+
+  // #EXTHTTP:{"Cookie":"a=b","User-Agent":"x"} - a flat JSON object of header names and values.
+  private val jsonPair = Regex(""""((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+
+  private fun readHttpJson(json: String, entry: Entry) {
+    for (m in jsonPair.findAll(json)) {
+      val key = unescape(m.groupValues[1])
+      val value = unescape(m.groupValues[2]).trim()
+      if (key.isNotEmpty() && value.isNotEmpty()) entry.headers[headerName(key)] = value
+    }
+  }
+
+  private fun unescape(text: String) = text.replace("\\/", "/").replace("\\\"", "\"").replace("\\\\", "\\")
 
   private fun readKodiProperty(property: String, entry: Entry) {
     val value = property.substringAfter('=', "").trim()
     if (value.isEmpty()) return
     when (property.substringBefore('=').trim().lowercase()) {
-      "inputstream.adaptive.stream_headers" -> readHeaders(value, entry.headers)
+      "inputstream.adaptive.stream_headers",
+      "inputstream.adaptive.manifest_headers",
+      "inputstream.adaptive.common_headers" -> readHeaders(value, entry.headers)
       "inputstream.adaptive.license_type" -> entry.drmType = drmName(value)
       "inputstream.adaptive.drm_legacy" -> {
         val scheme = value.substringBefore('|')
@@ -175,15 +200,16 @@ object M3uParser {
       val key = pair.substringBefore('=').trim()
       val value = decode(pair.substringAfter('=', "").trim())
       if (key.isEmpty() || value.isEmpty()) continue
-      val name = when (key.lowercase()) {
-        "user-agent" -> "User-Agent"
-        "referer", "referrer" -> "Referer"
-        "origin" -> "Origin"
-        "cookie" -> "Cookie"
-        else -> key
-      }
-      into[name] = value
+      into[headerName(key)] = value
     }
+  }
+
+  private fun headerName(key: String) = when (key.trim().lowercase()) {
+    "user-agent" -> "User-Agent"
+    "referer", "referrer" -> "Referer"
+    "origin" -> "Origin"
+    "cookie" -> "Cookie"
+    else -> key.trim()
   }
 
   private fun decode(value: String): String =

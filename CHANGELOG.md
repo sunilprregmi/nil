@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.3.9 (234)
+One player layout.
+
+- Files such as mp4 and mkv now use the same player layout as live streams: previous and next channel around play and pause, and the same bottom tools. The seek bar and times still show above the tools for files. Double-tap the left or right side to skip.
+
+## 2.3.8 (233)
+More playlist headers.
+
+- Reads per-channel headers from #EXTHTTP JSON lines, from Kodi manifest_headers and common_headers, and from http-cookie, as well as the ones it read before.
+
+## 2.3.7 (232)
+Playlist fix.
+
+- When a playlist lists a channel twice and one copy has its link commented out, only the working copy is shown, so it no longer says "No stream URL".
+
 ## 2.3.6 (231)
 Universal APK.
 

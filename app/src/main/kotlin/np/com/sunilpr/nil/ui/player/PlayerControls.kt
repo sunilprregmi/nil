@@ -123,10 +123,6 @@ internal fun PlayerControls(
         Tool(R.drawable.ic_lock, "Lock", onLock)
         Tool(R.drawable.ic_aspect, "Aspect", onAspect)
         Tool(R.drawable.ic_tracks, "Tracks", onTracks)
-        if (recording && !isSample) {
-          Tool(R.drawable.ic_previous, "Previous", { onStep(false) })
-          Tool(R.drawable.ic_next, "Next", { onStep(true) })
-        }
         Tool(R.drawable.ic_rotate, "Rotate", onRotate, onLongClick = onAutoRotate, active = orientation != OrientationLock.NONE)
       }
     }
@@ -137,9 +133,7 @@ internal fun PlayerControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (landscape) 64.dp else 32.dp),
       ) {
-        if (recording) {
-          SideButton(R.drawable.ic_rewind, "Rewind") { onSkip(-skipMs) }
-        } else if (!isSample) {
+        if (!isSample) {
           SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
         }
         if (showPlay) {
@@ -153,9 +147,7 @@ internal fun PlayerControls(
         } else {
           Spacer(Modifier.size(88.dp))
         }
-        if (recording) {
-          SideButton(R.drawable.ic_forward, "Fast forward") { onSkip(skipMs) }
-        } else if (!isSample) {
+        if (!isSample) {
           SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
         }
       }

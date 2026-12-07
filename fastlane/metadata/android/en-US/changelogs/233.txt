@@ -1,0 +1,1 @@
+Playlists now also read #EXTHTTP JSON headers, manifest and common headers, and cookies for each channel.
