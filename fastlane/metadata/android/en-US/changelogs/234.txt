@@ -1,1 +1,0 @@
-Files such as mp4 and mkv now use the same player controls as live streams. Double-tap the sides to skip.

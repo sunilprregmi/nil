@@ -1,1 +1,0 @@
-Smaller download. Code and resources are now shrunk to fit the IzzyOnDroid 30 MB limit.

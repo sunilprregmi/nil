@@ -1,1 +1,0 @@
-ClearKey keys in JSON form now work in playlists (even spread over several lines) and on the Stream screen, which also checks the keys before playing. Fixed the channel, track and More panels opening behind the player error message.

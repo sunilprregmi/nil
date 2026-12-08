@@ -1,1 +1,0 @@
-Fixed channels showing No stream URL when a playlist lists the same channel twice and only one copy has a working link.

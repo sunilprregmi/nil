@@ -1,1 +1,0 @@
-Swipe left or right to change channel (can be turned off in Settings). Swipe down in the middle of the video for picture in picture. Press and hold a group to lock or unlock it. Merge duplicates now applies to search. The player is always dark with white icons and text.

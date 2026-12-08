@@ -1,1 +1,0 @@
-Gradle 9.9.3 and a smaller, shrunk 64-bit build. No change to how the app works.
