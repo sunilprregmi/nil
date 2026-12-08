@@ -2,7 +2,6 @@
     <string name="source_url" translatable="false">https://github.com/sunilprregmi/nil/</string>
     <string name="contact_email" translatable="false"></string>
     <string name="issues_url" translatable="false">https://github.com/sunilprregmi/nil/issues</string>
-    <string name="privacy_url" translatable="false">https://github.com/sunilprregmi/nil/blob/main/docs/PRIVACY.md</string>
     <string name="license_url" translatable="false">https://www.gnu.org/licenses/gpl-3.0.html</string>
     <string-array name="usage_policy">
         <item>Use Nil Player only with playlists and streams you have the right to watch.</item>

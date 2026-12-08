@@ -16,6 +16,7 @@ import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import np.com.sunilpr.nil.ui.predictiveBackPanel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -375,9 +376,18 @@ private fun PlayerContent(
   }
 
   BackHandler(enabled = locked) { controlsVisible = true }
-  BackHandler(enabled = showChannels && !locked) { showChannels = false }
-  BackHandler(enabled = showTracks && !locked) { showTracks = false }
-  BackHandler(enabled = showMore && !locked) { showMore = false }
+  var backProgress by remember { mutableFloatStateOf(0f) }
+  androidx.activity.compose.PredictiveBackHandler(enabled = (showChannels || showTracks || showMore) && !locked) { events ->
+    try {
+      events.collect { backProgress = it.progress }
+      showChannels = false
+      showTracks = false
+      showMore = false
+    } finally {
+      backProgress = 0f
+    }
+  }
+  val cornerInset = np.com.sunilpr.nil.ui.rememberCornerInset()
 
   val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
   val maxVolume = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
@@ -610,14 +620,14 @@ private fun PlayerContent(
       }
       hud?.let { PlayerHud(it) }
       if (showStats) {
-        StatsOverlay(engine.stats, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(start = 12.dp, top = 26.dp))
+        StatsOverlay(engine.stats, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(start = 12.dp + cornerInset, top = 26.dp + cornerInset))
       }
       errorOverlay()
       AnimatedVisibility(
         visible = showTracks,
         enter = slideInHorizontally { it },
         exit = slideOutHorizontally { it },
-        modifier = Modifier.align(Alignment.CenterEnd),
+        modifier = Modifier.align(Alignment.CenterEnd).predictiveBackPanel { backProgress },
       ) {
         TrackPanel(engine.sections, onClose = { showTracks = false })
       }
@@ -625,7 +635,7 @@ private fun PlayerContent(
         visible = showChannels,
         enter = slideInHorizontally { it },
         exit = slideOutHorizontally { it },
-        modifier = Modifier.align(Alignment.CenterEnd),
+        modifier = Modifier.align(Alignment.CenterEnd).predictiveBackPanel { backProgress },
       ) {
         ChannelPanel(
           providerId = channel.providerId,
@@ -639,7 +649,7 @@ private fun PlayerContent(
         visible = showMore,
         enter = slideInHorizontally { it },
         exit = slideOutHorizontally { it },
-        modifier = Modifier.align(Alignment.CenterEnd),
+        modifier = Modifier.align(Alignment.CenterEnd).predictiveBackPanel { backProgress },
       ) {
         MorePanel(
           recording = engine.seekable,

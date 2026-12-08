@@ -80,7 +80,8 @@ internal fun PlayerControls(
     Modifier
       .fillMaxSize()
       .safeDrawingPadding()
-      .padding(horizontal = if (landscape) 24.dp else 8.dp, vertical = 8.dp),
+      .padding(horizontal = if (landscape) 24.dp else 8.dp, vertical = 8.dp)
+      .padding(np.com.sunilpr.nil.ui.rememberCornerInset()),
   ) {
     Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -194,7 +195,7 @@ private fun RowScope.Tool(@DrawableRes icon: Int, label: String, onClick: () -> 
 
 @Composable
 internal fun LockedControls(onUnlock: () -> Unit) {
-  Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
+  Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).padding(np.com.sunilpr.nil.ui.rememberCornerInset())) {
     FilledTonalButton(onClick = onUnlock, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.BottomCenter)) {
       Icon(painterResource(R.drawable.ic_lock), null)
       Spacer(Modifier.width(8.dp))
@@ -205,7 +206,7 @@ internal fun LockedControls(onUnlock: () -> Unit) {
 
 @Composable
 internal fun PlayerHud(hud: Hud) {
-  Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
+  Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).padding(np.com.sunilpr.nil.ui.rememberCornerInset())) {
     if (hud.kind == HudKind.MESSAGE) {
       Surface(
         shape = CircleShapeFull,

@@ -81,9 +81,6 @@ fun InfoSheet(page: InfoPage, onDismiss: () -> Unit) {
             OutlinedButton(onClick = { links.openUri(context.getString(R.string.issues_url)) }, modifier = Modifier.fillMaxWidth()) {
               Text("Report a problem or suggest a feature")
             }
-            OutlinedButton(onClick = { links.openUri(context.getString(R.string.privacy_url)) }, modifier = Modifier.fillMaxWidth()) {
-              Text("Privacy policy online")
-            }
             OutlinedButton(onClick = { links.openUri(context.getString(R.string.developer_url)) }, modifier = Modifier.fillMaxWidth()) {
               Text("Developer website")
             }

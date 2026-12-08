@@ -143,7 +143,7 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         DialogRow(R.drawable.ic_play, "Resume playback", ResumeMode.entries, playback.resume, { it.label }) { scope.launch { context.setResumeMode(it) } }
         SkipRow(playback.skipSeconds) { scope.launch { context.setSkipSeconds(it) } }
         AutoRetryRow(playback.autoRetrySeconds) { scope.launch { context.setAutoRetrySeconds(it) } }
-        SwitchRow(R.drawable.ic_pip, "Ambient mode", "Soft glow around the video", ambient) { scope.launch { context.setAmbientPlayback(it) } }
+        SwitchRow(R.drawable.ic_ambient, "Ambient mode", "Soft glow around the video", ambient) { scope.launch { context.setAmbientPlayback(it) } }
         SwitchRow(R.drawable.ic_play, "Play in background", "Keep sound on when the screen is off", background) { scope.launch { context.setBackgroundAudio(it) } }
         SwitchRow(R.drawable.ic_volume, "Volume up to 125%", "Allow swiping past 100%", boost) { scope.launch { context.setVolumeBoost(it) } }
       }
@@ -155,7 +155,7 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         SwitchRow(R.drawable.ic_home, "Logo cache", "Keep channel logos on this phone", lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
         SwitchRow(R.drawable.ic_home, "Provider logo cache", null, lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
         SwitchRow(R.drawable.ic_list, "Merge duplicate channels", "Show each channel once", merge) { scope.launch { context.setMergeDuplicates(it) } }
-        SwitchRow(R.drawable.ic_list, "Hide channels without a stream URL", "Skip channels whose link is missing or commented out in the playlist", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
+        SwitchRow(R.drawable.ic_list, "Hide blank channels", "Skip channels whose link is missing or commented out in the playlist", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
       }
 
       Group("Advanced video and render") {

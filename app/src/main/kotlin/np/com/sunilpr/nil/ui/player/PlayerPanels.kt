@@ -61,6 +61,8 @@ internal fun SidePanel(
 ) {
   val configuration = LocalConfiguration.current
   val portrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+  val corner = np.com.sunilpr.nil.ui.rememberScreenCorner().coerceIn(0.dp, 40.dp)
+  val inset = corner * 0.3f
 
   val panelWidth = (configuration.screenWidthDp * fraction).dp.coerceIn(minWidth, maxWidth)
 
@@ -72,10 +74,11 @@ internal fun SidePanel(
         modifier = if (portrait) modifier.fillMaxSize() else modifier.fillMaxHeight().width(panelWidth),
         color = Color(0xFF0E1014).copy(alpha = 0.92f),
         contentColor = Color.White,
+        shape = if (portrait) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = corner, bottomEnd = corner),
       ) {
         val insets = if (portrait) WindowInsets.safeDrawing
         else WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
-        Column(Modifier.windowInsetsPadding(insets)) {
+        Column(Modifier.windowInsetsPadding(insets).padding(top = inset, bottom = inset, end = inset)) {
           if (subtitle != null) {
             Text(
               subtitle,
@@ -186,7 +189,7 @@ internal fun MorePanel(
             PanelRow("Stats for nerds", onStats, icon = R.drawable.ic_info, trailing = { Switch(checked = statsOn, onCheckedChange = null) })
           }
           item {
-            PanelRow("Ambient mode", onAmbient, icon = R.drawable.ic_brightness, supporting = "Glow from the video's edge colours", trailing = { Switch(checked = ambientOn, onCheckedChange = null) })
+            PanelRow("Ambient mode", onAmbient, icon = R.drawable.ic_ambient, supporting = "Glow from the video's edge colours", trailing = { Switch(checked = ambientOn, onCheckedChange = null) })
           }
           item {
             PanelRow("Decoder", { page = MorePage.DECODER }, icon = R.drawable.ic_decoder, supporting = decoder.label, trailing = { Chevron() })
