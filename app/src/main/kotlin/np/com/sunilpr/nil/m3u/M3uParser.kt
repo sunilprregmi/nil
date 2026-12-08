@@ -79,9 +79,6 @@ object M3uParser {
     return dropShadowedNoUrl(result)
   }
 
-  // A playlist can list the same channel twice: once with a working link and once with the
-  // link commented out. The empty copy only shows "No stream URL", so it is dropped when a
-  // playable channel with the same name exists. Channels with no link at all are kept.
   private fun dropShadowedNoUrl(channels: List<ParsedChannel>): List<ParsedChannel> {
     val playable = channels.filter { it.streamUrl.isNotEmpty() }.mapTo(hashSetOf()) { it.name.lowercase() }
     return channels.filter { it.streamUrl.isNotEmpty() || it.name.lowercase() !in playable }
@@ -156,7 +153,6 @@ object M3uParser {
     }
   }
 
-  // #EXTHTTP:{"Cookie":"a=b","User-Agent":"x"} - a flat JSON object of header names and values.
   private val jsonPair = Regex(""""((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"""")
 
   private fun readHttpJson(json: String, entry: Entry) {

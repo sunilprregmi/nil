@@ -31,7 +31,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- nil://add?url=…&name=…&logo=…   nil://play?url=…&name=…&category=… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -39,14 +38,12 @@
                 <data android:scheme="nil" />
             </intent-filter>
 
-            <!-- Intent with url / name / category (or logo) string extras. -->
             <intent-filter>
                 <action android:name="np.com.sunilpr.nil.action.ADD" />
                 <action android:name="np.com.sunilpr.nil.action.PLAY" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- Open with: playlist files by type (Telegram, browsers, file managers) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -61,7 +58,6 @@
                 <data android:mimeType="application/vnd.apple.mpegurl.audio" />
             </intent-filter>
 
-            <!-- Open with: playlist files by name, whatever type the sender reports -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -78,7 +74,6 @@
                 <data android:pathPattern=".*\\..*\\..*\\.m3u8" />
             </intent-filter>
 
-            <!-- Share: playlist files and links -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

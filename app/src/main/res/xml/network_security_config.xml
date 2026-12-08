@@ -1,9 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Nil Player opens whatever playlist and stream addresses the user adds, and many IPTV providers only offer plain http.
-  Cleartext is therefore allowed on purpose. It is declared here instead of with android:usesCleartextTraffic,
-  which is what IzzyOnDroid asks for. Certificates are still checked for every https address.
--->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>

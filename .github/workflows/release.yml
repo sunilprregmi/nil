@@ -3,7 +3,6 @@ name: Release
 on:
   push:
     tags: ['v*']
-  # A manual run builds and signs the APKs without publishing a release.
   workflow_dispatch:
 
 permissions:
@@ -44,7 +43,6 @@ jobs:
             if [ -z "${!name}" ]; then echo "::error::Repository secret $name is not set"; exit 1; fi
           done
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
-          # A backslash is an escape character in a .properties file, so double it.
           escape() { printf '%s' "${1//\\/\\\\}"; }
           {
             echo "storeFile=$RUNNER_TEMP/release.jks"
@@ -81,7 +79,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "Nil Player $VERSION" \
-            --notes-file "fastlane/metadata/android/en-US/changelogs/$CODE.txt"
+            --generate-notes
