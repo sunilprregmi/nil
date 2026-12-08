@@ -52,7 +52,13 @@ jobs:
           } > keystore.properties
 
       - name: Test and build
-        run: ./gradlew testDebugUnitTest assembleRelease
+        run: |
+          # One retry: plugin/dependency downloads occasionally fail transiently on hosted runners
+          ./gradlew testDebugUnitTest assembleRelease || {
+            echo "::warning::First Gradle attempt failed, retrying once"
+            sleep 15
+            ./gradlew testDebugUnitTest assembleRelease
+          }
 
       - name: Verify signatures and name the APKs
         run: |
