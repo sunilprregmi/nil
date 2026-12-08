@@ -187,6 +187,7 @@ enum class Flag(val key: String, val default: Boolean) {
   KEEP_RECENT("keep_recent", false),
   REMEMBER_AUDIO("remember_audio", true),
   SWIPE_CHANNELS("swipe_channels", true),
+  HIDE_NO_URL("hide_no_url", true),
 }
 
 enum class ResumeMode(val label: String) { ASK("Ask"), OFF("Off"), ON("On") }
@@ -211,6 +212,7 @@ data class ListOptions(
   val playlistCache: Boolean = true,
   val logoCache: Boolean = false,
   val providerLogoCache: Boolean = true,
+  val hideNoUrl: Boolean = true,
 )
 
 private val resumeKey = stringPreferencesKey("resume_mode")
@@ -258,6 +260,7 @@ fun Context.listOptions() = dataStore.data.map { p ->
     playlistCache = p.flag(Flag.PLAYLIST_CACHE),
     logoCache = p.flag(Flag.LOGO_CACHE),
     providerLogoCache = p.flag(Flag.PROVIDER_LOGO_CACHE),
+    hideNoUrl = p.flag(Flag.HIDE_NO_URL),
   )
 }
 

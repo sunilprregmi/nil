@@ -1,0 +1,1 @@
+New setting, on by default, to hide channels that have no stream URL. It applies to channel lists, search and the player's channel list.

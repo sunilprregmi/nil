@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.data.ChannelHit
 import np.com.sunilpr.nil.data.ParentalLock
+import np.com.sunilpr.nil.data.listOptions
 import np.com.sunilpr.nil.data.mergeDuplicates
 import np.com.sunilpr.nil.data.restrictedGroups
 import np.com.sunilpr.nil.search.FuzzySearch
@@ -28,8 +30,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
   private val _query = MutableStateFlow("")
   val query = _query.asStateFlow()
 
-  private val all = combine(repository.observeAllChannels(), application.mergeDuplicates(), application.restrictedGroups()) { channels, merge, hide ->
-    val visible = if (hide.isEmpty()) channels else channels.filter { ParentalLock.key(it.providerId, it.group) !in hide }
+  private val all = combine(repository.observeAllChannels(), application.mergeDuplicates(), application.restrictedGroups(), application.listOptions().map { it.hideNoUrl }) { channels, merge, hide, noUrl ->
+    val playable = if (noUrl) channels.filter { it.streamUrl.isNotBlank() } else channels
+    val visible = if (hide.isEmpty()) playable else playable.filter { ParentalLock.key(it.providerId, it.group) !in hide }
     if (merge) visible.distinctBy { it.name.trim().lowercase() to it.streamUrl.trim() } else visible
   }
 

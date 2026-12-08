@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.ParentalLock
+import np.com.sunilpr.nil.data.listOptions
 import np.com.sunilpr.nil.data.playbackOptions
 import np.com.sunilpr.nil.data.restrictedGroups
 import np.com.sunilpr.nil.ui.CircleImage
@@ -47,8 +48,9 @@ internal fun ChannelPanel(
   val channels by remember(providerId, group) {
     if (group == RECENT_GROUP) repository.observeRecentChannels(providerId) else repository.observeProviderChannels(providerId, group)
   }.collectAsStateWithLifecycle(emptyList())
-  val visibleChannels = remember(channels, restricted) {
-    if (restricted.isEmpty()) channels else channels.filter { ParentalLock.key(providerId, it.group) !in restricted }
+  val hideNoUrl by remember { context.applicationContext.listOptions().map { it.hideNoUrl } }.collectAsStateWithLifecycle(true)
+  val visibleChannels = remember(channels, restricted, hideNoUrl) {
+    channels.filter { (!hideNoUrl || it.streamUrl.isNotBlank()) && ParentalLock.key(providerId, it.group) !in restricted }
   }
   val listState = rememberLazyListState()
   LaunchedEffect(group, visibleChannels.isNotEmpty()) {

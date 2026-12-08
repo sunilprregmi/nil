@@ -30,6 +30,8 @@ import np.com.sunilpr.nil.data.mergeDuplicates
 import np.com.sunilpr.nil.data.playbackOptions
 import np.com.sunilpr.nil.data.restrictedGroups
 
+private data class Quad(val filters: Filters, val merged: Boolean, val hide: Set<String>, val noUrl: Boolean)
+
 data class Filters(val group: String? = null, val search: String = "", val favouritesOnly: Boolean = false, val recentOnly: Boolean = false)
 
 class ChannelsViewModel(application: Application, private val providerId: Long) : AndroidViewModel(application) {
@@ -39,12 +41,17 @@ class ChannelsViewModel(application: Application, private val providerId: Long) 
   val filters = _filters.asStateFlow()
   private val merge = application.mergeDuplicates()
   private val restricted = application.restrictedGroups()
-  val channels = combine(_filters, merge, restricted) { filters, merged, hide -> Triple(filters, merged, hide) }
+  private val hideNoUrl = application.listOptions().map { it.hideNoUrl }.distinctUntilChanged()
+  val channels = combine(_filters, merge, restricted, hideNoUrl) { filters, merged, hide, noUrl -> Quad(filters, merged, hide, noUrl) }
     .distinctUntilChanged()
-    .flatMapLatest { (it, merged, hide) ->
-      val pages = if (it.recentOnly) repository.recentPages(providerId, it.search.trim())
-      else repository.channelPages(providerId, it.group, it.search.trim(), it.favouritesOnly, merged)
-      if (hide.isEmpty()) pages else pages.map { data -> data.filter { c -> ParentalLock.key(providerId, c.group) !in hide } }
+    .flatMapLatest { q ->
+      val f = q.filters
+      val pages = if (f.recentOnly) repository.recentPages(providerId, f.search.trim())
+      else repository.channelPages(providerId, f.group, f.search.trim(), f.favouritesOnly, q.merged)
+      if (q.hide.isEmpty() && !q.noUrl) pages
+      else pages.map { data ->
+        data.filter { c -> (!q.noUrl || c.streamUrl.isNotBlank()) && ParentalLock.key(providerId, c.group) !in q.hide }
+      }
     }
     .cachedIn(viewModelScope)
 

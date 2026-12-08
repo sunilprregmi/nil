@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.10 (235)
+Hide empty channels.
+
+- Settings, Playlist and channels, Hide channels without a stream URL (on by default). Channels whose link is missing or commented out are left out of channel lists, search and the player's channel list.
+
 ## 2.3.9 (234)
 One player layout.
 

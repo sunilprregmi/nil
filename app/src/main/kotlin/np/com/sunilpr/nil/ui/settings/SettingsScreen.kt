@@ -155,6 +155,7 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         SwitchRow(R.drawable.ic_home, "Logo cache", "Keep channel logos on this phone", lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
         SwitchRow(R.drawable.ic_home, "Provider logo cache", null, lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
         SwitchRow(R.drawable.ic_list, "Merge duplicate channels", "Show each channel once", merge) { scope.launch { context.setMergeDuplicates(it) } }
+        SwitchRow(R.drawable.ic_list, "Hide channels without a stream URL", "Skip channels whose link is missing or commented out in the playlist", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
       }
 
       Group("Advanced video and render") {
