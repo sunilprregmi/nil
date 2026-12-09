@@ -80,7 +80,7 @@ import np.com.sunilpr.nil.ui.rememberBackupFileImporter
 import np.com.sunilpr.nil.ui.requestBatteryUnrestricted
 import np.com.sunilpr.nil.ui.settings.AccentPicker
 import np.com.sunilpr.nil.ui.settings.InfoPage
-import np.com.sunilpr.nil.ui.settings.InfoSheet
+import np.com.sunilpr.nil.ui.settings.InfoPageScreen
 
 private enum class Step { WELCOME, POLICY, RESTORE, LOOK, ALLOW }
 
@@ -163,7 +163,14 @@ fun OnboardingScreen() {
       }
     }
   }
-  info?.let { InfoSheet(it, onDismiss = { info = null }) }
+  info?.let {
+    androidx.compose.ui.window.Dialog(
+      onDismissRequest = { info = null },
+      properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+      Surface(Modifier.fillMaxSize()) { InfoPageScreen(it, onBack = { info = null }) }
+    }
+  }
   if (qrImport) QrImportDialog(onDone = { restoreMessage = it }) { qrImport = false }
 }
 

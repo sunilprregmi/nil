@@ -58,7 +58,7 @@ enum class SettingsSection(val title: String, val summary: String, @param:Drawab
   PLAYBACK("Playback", "Video, audio, resume", R.drawable.ic_play),
   GESTURES("Gestures and controls", "Taps and swipes", R.drawable.ic_forward),
   PLAYLISTS("Playlists and channels", "Lists and caches", R.drawable.ic_list),
-  ADVANCED("Advanced video and render", "Decoder and render", R.drawable.ic_decoder),
+  ADVANCED("Advanced video", "Decoder and render", R.drawable.ic_decoder),
   PARENTAL("Parental lock", "PIN and groups", R.drawable.ic_lock),
   BACKUP("Backup and transfer", "Export and import", R.drawable.ic_qr),
   UPDATES("Background updates", "Notifications, battery", R.drawable.ic_refresh),
@@ -98,7 +98,7 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit, onOpen: (SettingsSection) 
 }
 
 @Composable
-fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
+fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -> Unit) {
   val section = SettingsSection.entries.firstOrNull { it.name == name }
   if (section == null) {
     LaunchedEffect(Unit) { onBack() }
@@ -133,7 +133,6 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
   val lock by remember { context.lockState() }.collectAsStateWithLifecycle(LockState())
   val lockOpen by ParentalLock.unlocked.collectAsStateWithLifecycle()
   var lockStep by rememberSaveable { mutableStateOf<LockStep?>(null) }
-  var info by rememberSaveable { mutableStateOf<InfoPage?>(null) }
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
   var recheck by remember { mutableIntStateOf(0) }
@@ -289,10 +288,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
         }
 
         SettingsSection.ABOUT -> Group(null) {
-          InfoPage.entries.forEach { page -> ActionRow(R.drawable.ic_info, page.title, if (page == InfoPage.ABOUT) appVersion(context) else null) { info = page } }
-          ActionRow(R.drawable.ic_refresh, "Welcome and setup", "Replay setup") {
-            scope.launch { context.setAcceptedPolicyVersion(0) }
-          }
+          InfoPage.entries.forEach { page -> ActionRow(R.drawable.ic_info, page.title, if (page == InfoPage.ABOUT) appVersion(context) else null) { onInfo(page) } }
         }
       }
       }
@@ -319,7 +315,6 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
     LockStep.REMOVE -> ConfirmRemovePinDialog(onDismiss = { lockStep = null })
     null -> Unit
   }
-  info?.let { InfoSheet(it, onDismiss = { info = null }) }
   if (qrExport) QrExportDialog { qrExport = false }
   if (qrImport) QrImportDialog { qrImport = false }
 }

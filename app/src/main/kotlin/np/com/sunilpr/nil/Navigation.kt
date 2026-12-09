@@ -69,6 +69,8 @@ import np.com.sunilpr.nil.ui.player.PlayerScreen
 import np.com.sunilpr.nil.ui.provider.AddProviderScreen
 import np.com.sunilpr.nil.ui.samples.SamplesScreen
 import np.com.sunilpr.nil.ui.search.SearchScreen
+import np.com.sunilpr.nil.ui.settings.InfoPage
+import np.com.sunilpr.nil.ui.settings.InfoPageScreen
 import np.com.sunilpr.nil.ui.settings.SettingsScreen
 import np.com.sunilpr.nil.ui.settings.SettingsSectionScreen
 import np.com.sunilpr.nil.ui.SwipeDownReach
@@ -236,7 +238,13 @@ fun MainNavigation(start: List<NavKey>) {
           }
         }
         entry<Settings>(metadata = TabEntry) { page { SettingsScreen(bottomBar = {}, onOpen = { go(SettingsPage(it.name)) }) } }
-        entry<SettingsPage> { key -> page { SettingsSectionScreen(key.section, onBack = { backStack.removeLastOrNull() }) } }
+        entry<InfoScreen> { key ->
+          page {
+            val info = InfoPage.entries.firstOrNull { it.name == key.page }
+            if (info == null) LaunchedEffect(Unit) { backStack.removeLastOrNull() } else InfoPageScreen(info, onBack = { backStack.removeLastOrNull() })
+          }
+        }
+        entry<SettingsPage> { key -> page { SettingsSectionScreen(key.section, onBack = { backStack.removeLastOrNull() }, onInfo = { go(InfoScreen(it.name)) }) } }
       },
   )
   }

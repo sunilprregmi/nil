@@ -236,8 +236,6 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
               sourceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
 
-          TextButton(onClick = { more = !more }) { Text(if (more) "Less" else "More") }
-          if (more) {
           SectionTitle("Logo")
           LogoPicker(
             type = logoType,
@@ -249,6 +247,8 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
             seed = providerId,
           )
 
+          TextButton(onClick = { more = !more }) { Text(if (more) "Less" else "More") }
+          if (more) {
           SectionTitle("Update")
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             UPDATE_PRESETS.forEach { (minutes, label) ->

@@ -14,6 +14,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -21,12 +22,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
@@ -59,6 +64,31 @@ fun HomeScreen(
   val grid by remember { context.homeGrid() }.collectAsStateWithLifecycle(null)
   val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
   val showUrl = LocalListOptions.current.showUrl
+  val gridState = rememberLazyGridState()
+  var fabExpanded by remember { mutableStateOf(true) }
+  var fabTick by remember { mutableIntStateOf(0) }
+  LaunchedEffect(fabTick, fabExpanded) {
+    if (!fabExpanded) {
+      delay(10_000)
+      fabExpanded = true
+    }
+  }
+  LaunchedEffect(gridState) {
+    snapshotFlow { !gridState.canScrollBackward }.collect { if (it) fabExpanded = true }
+  }
+  val fabScroll = remember {
+    object : NestedScrollConnection {
+      override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (available.y < -2f) {
+          fabExpanded = false
+          fabTick++
+        } else if (available.y > 2f) {
+          fabTick++
+        }
+        return Offset.Zero
+      }
+    }
+  }
   val scope = rememberCoroutineScope()
   var deleting by remember { mutableStateOf<Provider?>(null) }
   val importBackup = rememberBackupFileImporter()
@@ -66,7 +96,7 @@ fun HomeScreen(
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
   Scaffold(
-    modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+    modifier = Modifier.nestedScroll(scroll.nestedScrollConnection).nestedScroll(fabScroll),
     topBar = {
       np.com.sunilpr.nil.ui.ReachableTopBar(
         title = "Nil Player",
@@ -85,7 +115,12 @@ fun HomeScreen(
       )
     },
     floatingActionButton = {
-      if (!hideAdd || providers.isNullOrEmpty()) ExtendedFloatingActionButton(onClick = onAdd) { Text("Add provider") }
+      if (!hideAdd || providers.isNullOrEmpty()) ExtendedFloatingActionButton(
+        onClick = onAdd,
+        expanded = fabExpanded,
+        icon = { Icon(painterResource(R.drawable.ic_add), "Add provider") },
+        text = { Text("Add provider") },
+      )
     },
     bottomBar = bottomBar,
   ) { padding ->
@@ -115,6 +150,7 @@ fun HomeScreen(
       }
       else -> LazyVerticalGrid(
         columns = GridCells.Fixed(if (isGrid) 3 else 1),
+        state = gridState,
         modifier = area,
         contentPadding = spacing,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

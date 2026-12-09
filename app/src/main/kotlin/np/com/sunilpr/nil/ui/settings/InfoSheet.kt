@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package np.com.sunilpr.nil.ui.settings
 
@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +14,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
+import np.com.sunilpr.nil.ui.ReachableTopBar
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringArrayResource
@@ -29,7 +33,7 @@ enum class InfoPage(val title: String) {
 }
 
 @Composable
-fun InfoSheet(page: InfoPage, onDismiss: () -> Unit) {
+fun InfoPageScreen(page: InfoPage, onBack: () -> Unit) {
   val context = LocalContext.current
   val paragraphs: List<String> = when (page) {
     InfoPage.ABOUT -> {
@@ -51,16 +55,23 @@ fun InfoSheet(page: InfoPage, onDismiss: () -> Unit) {
       context.assets.open("gpl-3.0.txt").bufferedReader().use { it.readText() }.split("\n\n")
     }
   }
-  val sheetState = rememberBottomSheetState(
-    initialValue = SheetValue.Hidden,
-    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-  )
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+  val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+  Scaffold(
+    modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+    topBar = {
+      ReachableTopBar(
+        title = page.title,
+        scroll = scroll,
+        large = true,
+        navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), "Back") } },
+      )
+    },
+  ) { padding ->
     LazyColumn(
-      contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp),
+      modifier = Modifier.fillMaxSize().padding(padding),
+      contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      item { Text(page.title, style = MaterialTheme.typography.titleLarge) }
       items(paragraphs) { Text(it, style = MaterialTheme.typography.bodyMedium) }
       if (page == InfoPage.LIBRARIES) {
         item {

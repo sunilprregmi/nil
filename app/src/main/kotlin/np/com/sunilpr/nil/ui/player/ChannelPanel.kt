@@ -3,7 +3,9 @@
 package np.com.sunilpr.nil.ui.player
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
@@ -22,6 +24,14 @@ import np.com.sunilpr.nil.data.listOptions
 import np.com.sunilpr.nil.data.playbackOptions
 import np.com.sunilpr.nil.data.restrictedGroups
 import np.com.sunilpr.nil.ui.CircleImage
+
+private suspend fun LazyListState.centerOn(index: Int) {
+  scrollToItem(index)
+  val info = layoutInfo
+  val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+  val centre = (info.viewportStartOffset + info.viewportEndOffset) / 2
+  scrollBy((item.offset + item.size / 2 - centre).toFloat())
+}
 
 private const val RECENT_GROUP = "\u0000recent"
 
@@ -52,19 +62,25 @@ internal fun ChannelPanel(
     channels.filter { (!hideNoUrl || it.streamUrl.isNotBlank()) && ParentalLock.key(providerId, it.group) !in restricted }
   }
   val listState = rememberLazyListState()
+  val groupState = rememberLazyListState()
+  val names = listOf<String?>(null) + listOfNotNull(RECENT_GROUP.takeIf { showRecent }) + groups.filterNot { it.equals("All", ignoreCase = true) || ParentalLock.key(providerId, it) in restricted }
   LaunchedEffect(group, visibleChannels.isNotEmpty()) {
     val index = visibleChannels.indexOfFirst { it.id == currentId }
-    if (index >= 0) listState.scrollToItem(index)
+    if (index >= 0) listState.centerOn(index)
+  }
+  LaunchedEffect(names.size) {
+    val index = names.indexOf(group)
+    if (index >= 0) groupState.centerOn(index)
   }
 
   SidePanel(modifier, maxWidth = 600.dp, minWidth = 360.dp, fraction = 0.55f) {
     Row(Modifier.weight(1f)) {
       LazyColumn(
-        Modifier.weight(0.38f).fillMaxHeight(),
+        state = groupState,
+        modifier = Modifier.weight(0.38f).fillMaxHeight(),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        val names = listOf<String?>(null) + listOfNotNull(RECENT_GROUP.takeIf { showRecent }) + groups.filterNot { it.equals("All", ignoreCase = true) || ParentalLock.key(providerId, it) in restricted }
         items(names, key = { it ?: "" }) { name ->
           PanelRow(
             when (name) { null -> "All"; RECENT_GROUP -> "Recently Played"; else -> name },
