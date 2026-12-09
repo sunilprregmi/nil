@@ -152,7 +152,6 @@ fun QrExportDialog(onDismiss: () -> Unit) {
 fun QrImportDialog(onDone: (String) -> Unit = {}, onDismiss: () -> Unit) {
   val context = LocalContext.current.applicationContext
   val activityContext = LocalContext.current
-  val scope = rememberCoroutineScope()
   var granted by remember {
     mutableStateOf(ContextCompat.checkSelfPermission(activityContext, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
   }
@@ -173,10 +172,12 @@ fun QrImportDialog(onDone: (String) -> Unit = {}, onDismiss: () -> Unit) {
       is QrCodec.Scan.Done -> {
         busy = true
         status = "Restoring. This can take a while."
-        scope.launch {
+        Backup.scope.launch {
           status = try {
             val result = Backup.restoreText(context, (context as NilApp).repository, scan.json)
             result.summary()
+          } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
           } catch (e: ImportException) { e.message.orEmpty() } catch (_: Exception) { "Couldn't read the backup" }
           busy = false
           finished = true

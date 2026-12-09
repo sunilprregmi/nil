@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -19,6 +21,8 @@ class BackupResult(val restored: Int, val duplicates: Int, val failed: Int) {
 }
 
 object Backup {
+  val scope: CoroutineScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+
   fun sourceKey(source: String): String {
     val text = source.trim()
     val schemeEnd = text.indexOf("://")
