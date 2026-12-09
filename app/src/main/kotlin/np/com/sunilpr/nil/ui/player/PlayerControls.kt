@@ -72,6 +72,8 @@ internal fun PlayerControls(
   val gestureStart = with(density) { gestures.getLeft(density, layoutDirection).toDp() }
   val gestureEnd = with(density) { gestures.getRight(density, layoutDirection).toDp() }
   val sideGap = if (landscape) 24.dp else 8.dp
+  val edgeScale = if (landscape) 1f else 0.2f
+  val cornerInset = np.com.sunilpr.nil.ui.rememberCornerInset()
   Box(
     Modifier
       .fillMaxSize()
@@ -88,8 +90,8 @@ internal fun PlayerControls(
     Modifier
       .fillMaxSize()
       .safeDrawingPadding()
-      .padding(start = maxOf(sideGap, gestureStart), end = maxOf(sideGap, gestureEnd), top = 8.dp, bottom = 8.dp)
-      .padding(np.com.sunilpr.nil.ui.rememberCornerInset()),
+      .padding(start = maxOf(sideGap, gestureStart) * edgeScale, end = maxOf(sideGap, gestureEnd) * edgeScale, top = 8.dp, bottom = 8.dp)
+      .padding(horizontal = cornerInset * edgeScale, vertical = cornerInset),
   ) {
     Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
