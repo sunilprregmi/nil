@@ -71,7 +71,7 @@ private fun sharedAxisX(forward: Boolean, distance: Int): ContentTransform {
 }
 
 private fun predictiveBack(edge: Int, distance: Int): ContentTransform {
-  val sign = if (edge == 0) 1 else -1
+  val sign = if (edge == 0) -1 else 1
   return slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { sign * distance } togetherWith
     (scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.9f) +
       slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -sign * distance })

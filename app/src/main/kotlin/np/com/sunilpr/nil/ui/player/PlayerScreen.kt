@@ -651,7 +651,7 @@ private fun PlayerContent(
       }
       hud?.let { PlayerHud(it) }
       if (showStats) {
-        StatsOverlay(engine.stats, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(start = 12.dp + cornerInset, top = 26.dp + cornerInset))
+        StatsOverlay(engine.stats, Modifier.align(Alignment.TopStart).playerInsets().padding(start = 12.dp + cornerInset, top = 26.dp + cornerInset))
       }
       errorOverlay()
       AnimatedVisibility(

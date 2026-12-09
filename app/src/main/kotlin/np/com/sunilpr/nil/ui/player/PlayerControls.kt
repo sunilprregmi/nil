@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -71,8 +72,8 @@ internal fun PlayerControls(
   val gestures = WindowInsets.systemGestures
   val gestureStart = with(density) { gestures.getLeft(density, layoutDirection).toDp() }
   val gestureEnd = with(density) { gestures.getRight(density, layoutDirection).toDp() }
-  val sideGap = if (landscape) 24.dp else 8.dp
-  val edgeScale = if (landscape) 1f else 0.2f
+  val sideGap = 8.dp
+  val edgeScale = 0.2f
   val cornerInset = np.com.sunilpr.nil.ui.rememberCornerInset()
   Box(
     Modifier
@@ -89,14 +90,14 @@ internal fun PlayerControls(
   Box(
     Modifier
       .fillMaxSize()
-      .safeDrawingPadding()
+      .playerInsets()
       .padding(start = maxOf(sideGap, gestureStart) * edgeScale, end = maxOf(sideGap, gestureEnd) * edgeScale, top = 8.dp, bottom = 8.dp)
       .padding(horizontal = cornerInset * edgeScale, vertical = cornerInset),
   ) {
     Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       TopButton(R.drawable.ic_back, "Back", onBack)
-      np.com.sunilpr.nil.ui.CircleImage(logoUrl, R.drawable.logo_tv, Modifier.size(44.dp), ambient = false)
+      np.com.sunilpr.nil.ui.CircleImage(logoUrl, R.drawable.logo_tv, Modifier.size(56.dp))
       Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
         ScrollingText(title, color = Color.White, style = MaterialTheme.typography.titleLargeEmphasized)
         ScrollingText(
@@ -205,7 +206,7 @@ private fun RowScope.Tool(@DrawableRes icon: Int, label: String, onClick: () -> 
 
 @Composable
 internal fun LockedControls(onUnlock: () -> Unit) {
-  Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).padding(np.com.sunilpr.nil.ui.rememberCornerInset())) {
+  Box(Modifier.fillMaxSize().playerInsets().padding(24.dp).padding(np.com.sunilpr.nil.ui.rememberCornerInset())) {
     FilledTonalButton(onClick = onUnlock, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.BottomCenter)) {
       Icon(painterResource(R.drawable.ic_lock), null)
       Spacer(Modifier.width(8.dp))
@@ -216,7 +217,7 @@ internal fun LockedControls(onUnlock: () -> Unit) {
 
 @Composable
 internal fun PlayerHud(hud: Hud) {
-  Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).padding(np.com.sunilpr.nil.ui.rememberCornerInset())) {
+  Box(Modifier.fillMaxSize().playerInsets().padding(24.dp).padding(np.com.sunilpr.nil.ui.rememberCornerInset())) {
     if (hud.kind == HudKind.MESSAGE) {
       Surface(
         shape = CircleShapeFull,
@@ -252,4 +253,10 @@ internal fun PlayerHud(hud: Hud) {
       }
     }
   }
+}
+
+@Composable
+internal fun Modifier.playerInsets(): Modifier {
+  val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+  return windowInsetsPadding(if (landscape) WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical) else WindowInsets.safeDrawing)
 }

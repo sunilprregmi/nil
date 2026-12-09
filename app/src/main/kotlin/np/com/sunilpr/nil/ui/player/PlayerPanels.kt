@@ -60,7 +60,7 @@ internal fun SidePanel(
         shape = if (portrait) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = corner, bottomEnd = corner),
       ) {
         val insets = if (portrait) WindowInsets.safeDrawing
-        else WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
+        else WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)
         Column(Modifier.windowInsetsPadding(insets).padding(top = inset, bottom = inset, end = inset)) {
           if (subtitle != null) {
             Text(

@@ -110,9 +110,9 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
           { if (it) "Grid" else "List" },
         ) { scope.launch { context.setChannelGrid(it) } }
         DialogRow(R.drawable.ic_home, "Start page", StartPage.entries, start, { it.label }) { scope.launch { context.setStartPage(it) } }
-        SwitchRow(R.drawable.ic_brightness, "Amoled black", null, amoled) { scope.launch { context.setAmoledBlack(it) } }
-        SwitchRow(R.drawable.ic_aspect, "Immersive mode", null, immersive) { scope.launch { context.setImmersiveMode(it) } }
-        SwitchRow(R.drawable.ic_home, "Hide add button", null, hideAdd) { scope.launch { context.setHideHomeAddProvider(it) } }
+        SwitchRow(R.drawable.ic_brightness, "Amoled black", "Pure black in dark theme", amoled) { scope.launch { context.setAmoledBlack(it) } }
+        SwitchRow(R.drawable.ic_aspect, "Immersive mode", "Hide system bars", immersive) { scope.launch { context.setImmersiveMode(it) } }
+        SwitchRow(R.drawable.ic_home, "Hide add button", "Use the launcher shortcut instead", hideAdd) { scope.launch { context.setHideHomeAddProvider(it) } }
         AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
       }
 
@@ -124,19 +124,19 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
           R.drawable.ic_speed, "Buffer size", BufferSize.entries, buffer, { it.label },
           note = "Small starts faster. Large copes better with a weak connection.",
         ) { scope.launch { context.setBufferSize(it) } }
-        SwitchRow(R.drawable.ic_pip, "Auto PiP", null, playback.autoPip) { scope.launch { context.setFlag(Flag.AUTO_PIP, it) } }
-        SwitchRow(R.drawable.ic_tracks, "Remember audio track", null, playback.rememberAudio) { on ->
+        SwitchRow(R.drawable.ic_pip, "Auto PiP", "Minimize video when leaving", playback.autoPip) { scope.launch { context.setFlag(Flag.AUTO_PIP, it) } }
+        SwitchRow(R.drawable.ic_tracks, "Remember audio track", "Per channel", playback.rememberAudio) { on ->
           scope.launch { context.setFlag(Flag.REMEMBER_AUDIO, on) }
           if (!on) np.com.sunilpr.nil.player.AudioMemory.clear(context)
         }
-        SwitchRow(R.drawable.ic_volume, "Skip silence", null, playback.skipSilence) { scope.launch { context.setFlag(Flag.SKIP_SILENCE, it) } }
+        SwitchRow(R.drawable.ic_volume, "Skip silence", "Trim silent parts", playback.skipSilence) { scope.launch { context.setFlag(Flag.SKIP_SILENCE, it) } }
         DialogRow(R.drawable.ic_rotate, "Player screen orientation", OrientationLock.entries, orientation, { it.label }) {
           scope.launch { context.setOrientationLock(it) }
         }
-        SwitchRow(R.drawable.ic_forward, "Swipe to change channel", null, playback.swipeChannels) { scope.launch { context.setFlag(Flag.SWIPE_CHANNELS, it) } }
-        SwitchRow(R.drawable.ic_volume, "Volume gesture", null, playback.volumeGesture) { scope.launch { context.setFlag(Flag.VOLUME_GESTURE, it) } }
-        SwitchRow(R.drawable.ic_brightness, "Brightness gesture", null, playback.brightnessGesture) { scope.launch { context.setFlag(Flag.BRIGHTNESS_GESTURE, it) } }
-        SwitchRow(R.drawable.ic_timer, "Recent history", null, playback.keepRecent) { on ->
+        SwitchRow(R.drawable.ic_forward, "Swipe to change channel", "Swipe sideways on video", playback.swipeChannels) { scope.launch { context.setFlag(Flag.SWIPE_CHANNELS, it) } }
+        SwitchRow(R.drawable.ic_volume, "Volume gesture", "Swipe on the right side", playback.volumeGesture) { scope.launch { context.setFlag(Flag.VOLUME_GESTURE, it) } }
+        SwitchRow(R.drawable.ic_brightness, "Brightness gesture", "Swipe on the left side", playback.brightnessGesture) { scope.launch { context.setFlag(Flag.BRIGHTNESS_GESTURE, it) } }
+        SwitchRow(R.drawable.ic_timer, "Recent history", "Adds Recently Played", playback.keepRecent) { on ->
           scope.launch {
             context.setFlag(Flag.KEEP_RECENT, on)
             if (!on) (context as NilApp).repository.clearRecents()
@@ -145,29 +145,29 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         DialogRow(R.drawable.ic_play, "Resume playback", ResumeMode.entries, playback.resume, { it.label }) { scope.launch { context.setResumeMode(it) } }
         SkipRow(playback.skipSeconds) { scope.launch { context.setSkipSeconds(it) } }
         AutoRetryRow(playback.autoRetrySeconds) { scope.launch { context.setAutoRetrySeconds(it) } }
-        SwitchRow(R.drawable.ic_ambient, "Ambient mode", null, ambient) { scope.launch { context.setAmbientPlayback(it) } }
-        SwitchRow(R.drawable.ic_play, "Background play", null, background) { scope.launch { context.setBackgroundAudio(it) } }
-        SwitchRow(R.drawable.ic_volume, "Volume boost", null, boost) { scope.launch { context.setVolumeBoost(it) } }
+        SwitchRow(R.drawable.ic_ambient, "Ambient mode", "Soft glow around video", ambient) { scope.launch { context.setAmbientPlayback(it) } }
+        SwitchRow(R.drawable.ic_play, "Background play", "Sound with screen off", background) { scope.launch { context.setBackgroundAudio(it) } }
+        SwitchRow(R.drawable.ic_volume, "Volume boost", "Allow up to 125%", boost) { scope.launch { context.setVolumeBoost(it) } }
       }
 
       Group("Playlist and channels") {
-        SwitchRow(R.drawable.ic_list, "Show URL", null, lists.showUrl) { scope.launch { context.setFlag(Flag.SHOW_URL, it) } }
-        SwitchRow(R.drawable.ic_grid, "Hide images", null, lists.hideChannelImage) { scope.launch { context.setFlag(Flag.HIDE_IMAGE, it) } }
-        SwitchRow(R.drawable.ic_refresh, "Playlist cache", null, lists.playlistCache) { scope.launch { context.setFlag(Flag.PLAYLIST_CACHE, it) } }
-        SwitchRow(R.drawable.ic_home, "Logo cache", null, lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
-        SwitchRow(R.drawable.ic_home, "Provider logos", null, lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
-        SwitchRow(R.drawable.ic_list, "Merge duplicates", null, merge) { scope.launch { context.setMergeDuplicates(it) } }
-        SwitchRow(R.drawable.ic_list, "Hide blank channels", null, lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
+        SwitchRow(R.drawable.ic_list, "Show URL", "Under each channel name", lists.showUrl) { scope.launch { context.setFlag(Flag.SHOW_URL, it) } }
+        SwitchRow(R.drawable.ic_grid, "Hide images", "Text-only channel rows", lists.hideChannelImage) { scope.launch { context.setFlag(Flag.HIDE_IMAGE, it) } }
+        SwitchRow(R.drawable.ic_refresh, "Playlist cache", "Skip reloading each time", lists.playlistCache) { scope.launch { context.setFlag(Flag.PLAYLIST_CACHE, it) } }
+        SwitchRow(R.drawable.ic_home, "Logo cache", "Keep channel logos offline", lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
+        SwitchRow(R.drawable.ic_home, "Provider logos", "Keep provider logos offline", lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
+        SwitchRow(R.drawable.ic_list, "Merge duplicates", "Show each channel once", merge) { scope.launch { context.setMergeDuplicates(it) } }
+        SwitchRow(R.drawable.ic_list, "Hide blank channels", "Skip entries without a link", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
       }
 
       Group("Advanced video and render") {
         DialogRow(R.drawable.ic_decoder, "Select decoder", DecoderMode.entries, decoder, { it.label }) { scope.launch { context.setDecoderMode(it) } }
         if (DeviceCapabilities.supportsTunneling) {
-          SwitchRow(R.drawable.ic_decoder, "Tunneling", null, tunneling) { scope.launch { context.setTunneledPlayback(it) } }
+          SwitchRow(R.drawable.ic_decoder, "Tunneling", "Smoother HDR and sync", tunneling) { scope.launch { context.setTunneledPlayback(it) } }
         }
-        SwitchRow(R.drawable.ic_aspect, "Frame rate match", null, playback.frameRateCheck) { scope.launch { context.setFlag(Flag.FRAME_RATE_CHECK, it) } }
+        SwitchRow(R.drawable.ic_aspect, "Frame rate match", "Match screen to video", playback.frameRateCheck) { scope.launch { context.setFlag(Flag.FRAME_RATE_CHECK, it) } }
         if (DeviceCapabilities.dolbyAudioFormats.isNotEmpty()) {
-          SwitchRow(R.drawable.ic_volume, "Phone Dolby decoder", null, phoneDolby) { scope.launch { context.setPhoneDolbyDecoder(it) } }
+          SwitchRow(R.drawable.ic_volume, "Phone Dolby decoder", "For Dolby Atmos", phoneDolby) { scope.launch { context.setPhoneDolbyDecoder(it) } }
         }
       }
 
