@@ -58,7 +58,7 @@ private fun ColorScheme.toAmoled() = copy(
   surfaceContainerHighest = Color(0xFF222222),
 )
 
-private fun tonal(hue: Float, saturation: Float, tone: Float): Color {
+internal fun tonal(hue: Float, saturation: Float, tone: Float): Color {
   var low = 0f
   var high = 1f
   repeat(24) {

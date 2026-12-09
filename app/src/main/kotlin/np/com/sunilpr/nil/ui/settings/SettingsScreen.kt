@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -52,16 +53,16 @@ import np.com.sunilpr.nil.ui.theme.colorSchemeFor
 
 private enum class LockStep { NEW, CHECK_CHANGE, CHECK_REMOVE, REMOVE }
 
-enum class SettingsSection(val title: String, val summary: String, @DrawableRes val icon: Int) {
-  APPEARANCE("Appearance", "Theme, colours, layout, reachability", R.drawable.ic_brightness),
-  PLAYBACK("Playback", "Aspect ratio, buffer, resume, background play", R.drawable.ic_play),
-  GESTURES("Gestures and controls", "Double tap to seek, swipes, hold for 2× speed", R.drawable.ic_forward),
-  PLAYLISTS("Playlists and channels", "Lists, caches, duplicates", R.drawable.ic_list),
-  ADVANCED("Advanced video and render", "Decoder, tunneling, frame rate", R.drawable.ic_decoder),
-  PARENTAL("Parental lock", "PIN and locked groups", R.drawable.ic_lock),
-  BACKUP("Backup and transfer", "Export, import and QR", R.drawable.ic_qr),
-  UPDATES("Background updates", "Notifications and battery", R.drawable.ic_refresh),
-  ABOUT("About", "Version, policies and libraries", R.drawable.ic_info),
+enum class SettingsSection(val title: String, val summary: String, @param:DrawableRes val icon: Int) {
+  APPEARANCE("Appearance", "Theme, colours, layout", R.drawable.ic_brightness),
+  PLAYBACK("Playback", "Video, audio, resume", R.drawable.ic_play),
+  GESTURES("Gestures and controls", "Taps and swipes", R.drawable.ic_forward),
+  PLAYLISTS("Playlists and channels", "Lists and caches", R.drawable.ic_list),
+  ADVANCED("Advanced video and render", "Decoder and render", R.drawable.ic_decoder),
+  PARENTAL("Parental lock", "PIN and groups", R.drawable.ic_lock),
+  BACKUP("Backup and transfer", "Export and import", R.drawable.ic_qr),
+  UPDATES("Background updates", "Notifications, battery", R.drawable.ic_refresh),
+  ABOUT("About", "Version and policies", R.drawable.ic_info),
 }
 
 @Composable
@@ -84,7 +85,11 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit, onOpen: (SettingsSection) 
       clusters.forEach { cluster ->
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
           Column(Modifier.padding(vertical = 4.dp)) {
-            cluster.forEach { section -> ActionRow(section.icon, section.title, section.summary) { onOpen(section) } }
+            cluster.forEach { section ->
+              CompositionLocalProvider(LocalBadge provides section.ordinal) {
+                ActionRow(section.icon, section.title, section.summary) { onOpen(section) }
+              }
+            }
           }
         }
       }
@@ -156,6 +161,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
       Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 24.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+      CompositionLocalProvider(LocalBadge provides section.ordinal) {
       when (section) {
         SettingsSection.APPEARANCE -> Group(null) {
           SegmentedRow(R.drawable.ic_brightness, "Theme", ThemeMode.entries, theme, { it.label }) { scope.launch { context.setThemeMode(it) } }
@@ -164,14 +170,14 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
             { if (it) "Grid" else "List" },
           ) { scope.launch { context.setChannelGrid(it) } }
           DialogRow(R.drawable.ic_home, "Start page", StartPage.entries, start, { it.label }) { scope.launch { context.setStartPage(it) } }
-          SwitchRow(R.drawable.ic_brightness, "Amoled black", "Pure black in dark theme", amoled) { scope.launch { context.setAmoledBlack(it) } }
+          SwitchRow(R.drawable.ic_brightness, "Amoled black", "Pure black", amoled) { scope.launch { context.setAmoledBlack(it) } }
           SwitchRow(R.drawable.ic_aspect, "Immersive mode", "Hide system bars", immersive) { scope.launch { context.setImmersiveMode(it) } }
-          SwitchRow(R.drawable.ic_home, "Hide add button", "Use the launcher shortcut instead", hideAdd) { scope.launch { context.setHideHomeAddProvider(it) } }
+          SwitchRow(R.drawable.ic_home, "Hide add button", "Use launcher shortcut", hideAdd) { scope.launch { context.setHideHomeAddProvider(it) } }
           SwitchRow(
             R.drawable.ic_aspect,
             "Reachable layout",
-            if (DeviceCapabilities.isOneUi) "Large header keeps content within thumb reach"
-            else "Swipe down on a list to pull the screen closer",
+            if (DeviceCapabilities.isOneUi) "Large header"
+            else "Swipe down to pull the screen closer",
             reachable,
           ) { scope.launch { context.setReachableMode(it) } }
           AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
@@ -215,7 +221,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
         }
 
         SettingsSection.GESTURES -> Group(null) {
-          SwitchRow(R.drawable.ic_forward, "Double tap to seek", "Left or right side. Tap again to keep seeking", playback.doubleTapSeek) { scope.launch { context.setFlag(Flag.DOUBLE_TAP_SEEK, it) } }
+          SwitchRow(R.drawable.ic_forward, "Double tap to seek", "Left or right side", playback.doubleTapSeek) { scope.launch { context.setFlag(Flag.DOUBLE_TAP_SEEK, it) } }
           SkipRow(playback.skipSeconds) { scope.launch { context.setSkipSeconds(it) } }
           SwitchRow(R.drawable.ic_speed, "Hold for 2× speed", "Touch and hold the video", playback.holdSpeed) { scope.launch { context.setFlag(Flag.HOLD_SPEED, it) } }
           SwitchRow(R.drawable.ic_forward, "Swipe to change channel", "Swipe sideways on video", playback.swipeChannels) { scope.launch { context.setFlag(Flag.SWIPE_CHANNELS, it) } }
@@ -224,13 +230,13 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
         }
 
         SettingsSection.PLAYLISTS -> Group(null) {
-          SwitchRow(R.drawable.ic_list, "Show URL", "Under each channel name", lists.showUrl) { scope.launch { context.setFlag(Flag.SHOW_URL, it) } }
-          SwitchRow(R.drawable.ic_grid, "Hide images", "Text-only channel rows", lists.hideChannelImage) { scope.launch { context.setFlag(Flag.HIDE_IMAGE, it) } }
-          SwitchRow(R.drawable.ic_refresh, "Playlist cache", "Skip reloading each time", lists.playlistCache) { scope.launch { context.setFlag(Flag.PLAYLIST_CACHE, it) } }
-          SwitchRow(R.drawable.ic_home, "Logo cache", "Keep channel logos offline", lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
-          SwitchRow(R.drawable.ic_home, "Provider logos", "Keep provider logos offline", lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
+          SwitchRow(R.drawable.ic_list, "Show URL", "Under providers and channels", lists.showUrl) { scope.launch { context.setFlag(Flag.SHOW_URL, it) } }
+          SwitchRow(R.drawable.ic_grid, "Hide images", "Text only", lists.hideChannelImage) { scope.launch { context.setFlag(Flag.HIDE_IMAGE, it) } }
+          SwitchRow(R.drawable.ic_refresh, "Playlist cache", "Skip reloading", lists.playlistCache) { scope.launch { context.setFlag(Flag.PLAYLIST_CACHE, it) } }
+          SwitchRow(R.drawable.ic_home, "Logo cache", "Keep logos offline", lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
+          SwitchRow(R.drawable.ic_home, "Provider logos", "Keep logos offline", lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
           SwitchRow(R.drawable.ic_list, "Merge duplicates", "Show each channel once", merge) { scope.launch { context.setMergeDuplicates(it) } }
-          SwitchRow(R.drawable.ic_list, "Hide blank channels", "Skip entries without a link", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
+          SwitchRow(R.drawable.ic_list, "Hide blank channels", "Skip empty entries", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
         }
 
         SettingsSection.ADVANCED -> Group(null) {
@@ -246,23 +252,23 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
 
         SettingsSection.PARENTAL -> Group(null) {
           if (!lock.pinSet) {
-            ActionRow(R.drawable.ic_lock, "Set a PIN", "Then lock or hide groups from a playlist's lock button") { lockStep = LockStep.NEW }
+            ActionRow(R.drawable.ic_lock, "Set a PIN", "Lock groups from a playlist") { lockStep = LockStep.NEW }
           } else {
             ActionRow(R.drawable.ic_lock, "Change PIN", null) { lockStep = LockStep.CHECK_CHANGE }
-            ActionRow(R.drawable.ic_lock, "Remove PIN", "Opens all groups again") { lockStep = LockStep.CHECK_REMOVE }
+            ActionRow(R.drawable.ic_lock, "Remove PIN", "Unlock all groups") { lockStep = LockStep.CHECK_REMOVE }
             if (lockOpen) {
-              ActionRow(R.drawable.ic_lock, "Lock now", "Locked and hidden groups are put away") { ParentalLock.lockNow() }
+              ActionRow(R.drawable.ic_lock, "Lock now", "Hide locked groups") { ParentalLock.lockNow() }
             }
           }
         }
 
         SettingsSection.BACKUP -> Group(null) {
-          ActionRow(R.drawable.ic_list, "Export providers", "Save links and favourites to a file") {
+          ActionRow(R.drawable.ic_list, "Export providers", "Save to a file") {
             exportBackup()
           }
-          ActionRow(R.drawable.ic_refresh, "Import providers", "Add providers from a backup file") { importBackup() }
-          ActionRow(R.drawable.ic_qr, "Export via QR", "Show a QR code another phone can scan") { qrExport = true }
-          ActionRow(R.drawable.ic_qr, "Import via QR", "Scan a QR code from another phone") { qrImport = true }
+          ActionRow(R.drawable.ic_refresh, "Import providers", "Load from a file") { importBackup() }
+          ActionRow(R.drawable.ic_qr, "Export via QR", "Show a QR code") { qrExport = true }
+          ActionRow(R.drawable.ic_qr, "Import via QR", "Scan a QR code") { qrImport = true }
         }
 
         SettingsSection.UPDATES -> Group(null) {
@@ -284,10 +290,11 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
 
         SettingsSection.ABOUT -> Group(null) {
           InfoPage.entries.forEach { page -> ActionRow(R.drawable.ic_info, page.title, if (page == InfoPage.ABOUT) appVersion(context) else null) { info = page } }
-          ActionRow(R.drawable.ic_refresh, "Show welcome and setup again", "Replays the usage policy and setup pages") {
+          ActionRow(R.drawable.ic_refresh, "Welcome and setup", "Replay setup") {
             scope.launch { context.setAcceptedPolicyVersion(0) }
           }
         }
+      }
       }
     }
   }
@@ -315,6 +322,37 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit) {
   info?.let { InfoSheet(it, onDismiss = { info = null }) }
   if (qrExport) QrExportDialog { qrExport = false }
   if (qrImport) QrImportDialog { qrImport = false }
+}
+
+private val LocalBadge = compositionLocalOf { 0 }
+
+private val BadgeShapes = listOf(
+  MaterialShapes.Cookie9Sided,
+  MaterialShapes.Clover4Leaf,
+  MaterialShapes.Sunny,
+  MaterialShapes.Cookie6Sided,
+  MaterialShapes.Flower,
+  MaterialShapes.SoftBurst,
+  MaterialShapes.Pentagon,
+  MaterialShapes.Cookie12Sided,
+  MaterialShapes.Puffy,
+)
+
+@Composable
+private fun IconBadge(@DrawableRes icon: Int) {
+  val scheme = MaterialTheme.colorScheme
+  val index = LocalBadge.current
+  val (background, content) = when (index % 5) {
+    0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+    1 -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+    2 -> scheme.secondaryContainer to scheme.onSecondaryContainer
+    3 -> scheme.primary to scheme.onPrimary
+    else -> scheme.tertiary to scheme.onTertiary
+  }
+  val shape = BadgeShapes[index % BadgeShapes.size].toShape()
+  Box(Modifier.size(44.dp).clip(shape).background(background), Alignment.Center) {
+    Icon(painterResource(icon), null, Modifier.size(22.dp), tint = content)
+  }
 }
 
 @Composable
@@ -347,7 +385,7 @@ private fun RowBase(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
   ) {
-    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    IconBadge(icon)
     Column(Modifier.weight(1f)) {
       Text(title, style = MaterialTheme.typography.bodyLarge)
       if (summary != null) {
@@ -382,7 +420,7 @@ private fun <T> SegmentedRow(
 ) {
   Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-      Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      IconBadge(icon)
       Text(title, style = MaterialTheme.typography.bodyLarge)
     }
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -560,7 +598,7 @@ internal fun AccentPicker(selected: AccentScheme, onSelect: (AccentScheme) -> Un
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-      Icon(painterResource(R.drawable.ic_brightness), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      IconBadge(R.drawable.ic_brightness)
       Text("Colour scheme", style = MaterialTheme.typography.bodyLarge)
     }
     AccentScheme.entries.chunked(4).forEach { line ->

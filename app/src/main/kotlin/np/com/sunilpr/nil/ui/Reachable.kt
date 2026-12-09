@@ -6,6 +6,9 @@ import android.content.res.Configuration
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
@@ -21,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -68,25 +74,56 @@ fun ReachableTopBar(
   large: Boolean,
   navigationIcon: @Composable () -> Unit = {},
   actions: @Composable RowScope.() -> Unit = {},
+) = ReachableTopBar(scroll = scroll, large = large, navigationIcon = navigationIcon, actions = actions, title = { Text(title) })
+
+@Composable
+fun ReachableTopBar(
+  scroll: TopAppBarScrollBehavior,
+  large: Boolean,
+  title: @Composable () -> Unit,
+  navigationIcon: @Composable () -> Unit = {},
+  actions: @Composable RowScope.() -> Unit = {},
 ) {
   val tall = useTallHeader()
   if (tall || large) {
     val screen = LocalConfiguration.current.screenHeightDp
     LargeFlexibleTopAppBar(
-      title = { Text(title) },
+      title = title,
       navigationIcon = navigationIcon,
       actions = actions,
       expandedHeight = if (tall) (screen * 0.3f).dp.coerceIn(180.dp, 300.dp) else 112.dp,
       scrollBehavior = scroll,
     )
   } else {
-    TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
+    TopAppBar(title = title, navigationIcon = navigationIcon, actions = actions)
   }
 }
 
 @Composable
 fun Modifier.reachableScroll(scroll: TopAppBarScrollBehavior, always: Boolean = false): Modifier =
   if (always || useTallHeader()) this.nestedScroll(scroll.nestedScrollConnection) else this
+
+@Stable
+class ReachDrag(val move: (Float) -> Unit, val settle: suspend () -> Unit)
+
+val LocalReachDrag = staticCompositionLocalOf<ReachDrag?> { null }
+
+@Composable
+fun Modifier.reachHandle(scroll: TopAppBarScrollBehavior): Modifier {
+  val tall = useTallHeader()
+  val drag = LocalReachDrag.current
+  val state = rememberDraggableState { delta ->
+    if (tall) {
+      val bar = scroll.state
+      bar.heightOffset = (bar.heightOffset + delta).coerceIn(bar.heightOffsetLimit, 0f)
+    } else {
+      drag?.move(delta)
+    }
+  }
+  return if (tall || drag != null) {
+    this.draggable(state, Orientation.Vertical, onDragStopped = { if (!tall) drag?.settle?.invoke() })
+  } else this
+}
 
 @Composable
 fun SwipeDownReach(enabled: Boolean, resetKey: Any?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -135,6 +172,13 @@ fun SwipeDownReach(enabled: Boolean, resetKey: Any?, modifier: Modifier = Modifi
 
   LaunchedEffect(resetKey, enabled) { if (shift != 0f) { shift = 0f } }
 
+  val handle = remember {
+    ReachDrag(
+      move = { delta -> if (latestEnabled) shift = (shift + delta * 0.9f).coerceIn(0f, latestReach) },
+      settle = { settle() },
+    )
+  }
+
   Box(
     modifier
       .fillMaxSize()
@@ -143,7 +187,9 @@ fun SwipeDownReach(enabled: Boolean, resetKey: Any?, modifier: Modifier = Modifi
       .nestedScroll(connection)
       .clipToBounds(),
   ) {
-    Box(Modifier.fillMaxSize().offset { IntOffset(0, shift.roundToInt()) }) { content() }
+    Box(Modifier.fillMaxSize().offset { IntOffset(0, shift.roundToInt()) }) {
+      CompositionLocalProvider(LocalReachDrag provides handle) { content() }
+    }
     if (shift > 0f) {
       Box(
         Modifier

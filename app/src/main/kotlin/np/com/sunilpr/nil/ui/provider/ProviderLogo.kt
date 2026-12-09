@@ -1,6 +1,9 @@
 package np.com.sunilpr.nil.ui.provider
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -8,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.LogoType
 import np.com.sunilpr.nil.ui.CircleImage
+import np.com.sunilpr.nil.ui.theme.tonal
 
 val builtInLogos: Map<String, Int> = linkedMapOf(
     "tv" to R.drawable.logo_tv,
@@ -33,7 +37,15 @@ val builtInLogos: Map<String, Int> = linkedMapOf(
 )
 
 @Composable
-fun ProviderLogo(type: LogoType, value: String?, modifier: Modifier = Modifier, size: Dp = 48.dp, ambient: Boolean = true) {
+fun ProviderLogo(type: LogoType, value: String?, modifier: Modifier = Modifier, size: Dp = 48.dp, ambient: Boolean = true, seed: Long = 0L) {
   val icon = builtInLogos[value].takeIf { type == LogoType.BUILTIN } ?: R.drawable.logo_tv
-  CircleImage(value?.takeIf { type == LogoType.URL }, icon, modifier.size(size), ambient, providerLogo = true)
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val colours = if (type == LogoType.URL) null else providerColours(seed, dark)
+  CircleImage(value?.takeIf { type == LogoType.URL }, icon, modifier.size(size), ambient && type == LogoType.URL, providerLogo = true, tile = colours?.first, tint = colours?.second)
+}
+
+fun providerColours(seed: Long, dark: Boolean): Pair<Color, Color> {
+  val hue = ((seed * 137.508f + 23f) % 360f).let { if (it < 0f) it + 360f else it }
+  return if (dark) tonal(hue, 0.60f, 30f) to tonal(hue, 0.60f, 90f)
+  else tonal(hue, 0.60f, 90f) to tonal(hue, 0.60f, 30f)
 }

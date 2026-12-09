@@ -31,7 +31,6 @@ internal fun ChannelPanel(
   currentId: Long,
   currentGroup: String,
   onSelect: (Long) -> Unit,
-  onClose: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -58,7 +57,7 @@ internal fun ChannelPanel(
     if (index >= 0) listState.scrollToItem(index)
   }
 
-  SidePanel("Channels", onClose, modifier, maxWidth = 600.dp, minWidth = 360.dp, fraction = 0.55f) {
+  SidePanel(modifier, maxWidth = 600.dp, minWidth = 360.dp, fraction = 0.55f) {
     Row(Modifier.weight(1f)) {
       LazyColumn(
         Modifier.weight(0.38f).fillMaxHeight(),

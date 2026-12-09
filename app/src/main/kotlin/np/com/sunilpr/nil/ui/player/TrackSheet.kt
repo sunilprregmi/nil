@@ -20,10 +20,10 @@ import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.player.TrackSection
 
 @Composable
-internal fun TrackPanel(sections: List<TrackSection>, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TrackPanel(sections: List<TrackSection>, modifier: Modifier = Modifier) {
   var tab by rememberSaveable { mutableIntStateOf(0) }
   val index = tab.coerceIn(0, (sections.size - 1).coerceAtLeast(0))
-  SidePanel("Tracks", onClose, modifier) {
+  SidePanel(modifier) {
     if (sections.isEmpty()) {
       Text("Reading tracks from the stream…", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(24.dp))
     } else {

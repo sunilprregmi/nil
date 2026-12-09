@@ -14,7 +14,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.Provider
@@ -97,7 +96,7 @@ private fun ChannelLogo(logoUrl: String?, favourite: Boolean, provider: Provider
           .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
           .padding(2.dp),
       ) {
-        ProviderLogo(provider.logoType, provider.logoValue, size = badgeSize, ambient = false)
+        ProviderLogo(provider.logoType, provider.logoValue, size = badgeSize, ambient = false, seed = provider.id)
       }
     }
   }
@@ -105,12 +104,10 @@ private fun ChannelLogo(logoUrl: String?, favourite: Boolean, provider: Provider
 
 @Composable
 private fun UrlLine(url: String, align: TextAlign) {
-  Text(
+  ScrollingText(
     url.ifBlank { "No stream URL" },
     style = MaterialTheme.typography.labelSmall,
     color = if (url.isBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
     textAlign = align,
     modifier = Modifier.fillMaxWidth(),
   )

@@ -36,6 +36,7 @@ import np.com.sunilpr.nil.data.hideHomeAddProvider
 import np.com.sunilpr.nil.data.homeGrid
 import np.com.sunilpr.nil.data.mergeDuplicates
 import np.com.sunilpr.nil.data.setHomeGrid
+import np.com.sunilpr.nil.ui.LocalListOptions
 import np.com.sunilpr.nil.ui.QrImportDialog
 import np.com.sunilpr.nil.ui.ScrollingText
 import np.com.sunilpr.nil.ui.provider.ProviderLogo
@@ -57,6 +58,7 @@ fun HomeScreen(
   val countOf = remember(counts) { counts.associate { it.providerId to it.total } }
   val grid by remember { context.homeGrid() }.collectAsStateWithLifecycle(null)
   val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
+  val showUrl = LocalListOptions.current.showUrl
   val scope = rememberCoroutineScope()
   var deleting by remember { mutableStateOf<Provider?>(null) }
   val importBackup = rememberBackupFileImporter()
@@ -132,12 +134,13 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                FavouriteBadge(provider.isFavourite, countOf[provider.id]) { ProviderLogo(provider.logoType, provider.logoValue, size = 96.dp) }
+                FavouriteBadge(provider.isFavourite, countOf[provider.id]) { ProviderLogo(provider.logoType, provider.logoValue, size = 96.dp, seed = provider.id) }
                 ScrollingText(
                   provider.name,
                   style = MaterialTheme.typography.labelLarge,
                   textAlign = TextAlign.Center,
                 )
+                if (showUrl && provider.sourceType == SourceType.URL) ProviderUrl(provider.source, TextAlign.Center)
               }
             } else {
               Row(
@@ -145,12 +148,11 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                FavouriteBadge(provider.isFavourite, null) { ProviderLogo(provider.logoType, provider.logoValue, size = 56.dp) }
-                ScrollingText(
-                  provider.name,
-                  style = MaterialTheme.typography.labelLarge,
-                  modifier = Modifier.weight(1f),
-                )
+                FavouriteBadge(provider.isFavourite, null) { ProviderLogo(provider.logoType, provider.logoValue, size = 56.dp, seed = provider.id) }
+                Column(Modifier.weight(1f)) {
+                  ScrollingText(provider.name, style = MaterialTheme.typography.labelLarge)
+                  if (showUrl && provider.sourceType == SourceType.URL) ProviderUrl(provider.source, TextAlign.Start)
+                }
                 countOf[provider.id]?.let {
                   Text(
                     it.toString(),
@@ -251,6 +253,17 @@ private fun ProviderItem(
       }
     }
   }
+}
+
+@Composable
+private fun ProviderUrl(url: String, align: TextAlign) {
+  ScrollingText(
+    url,
+    style = MaterialTheme.typography.labelSmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = align,
+    modifier = Modifier.fillMaxWidth(),
+  )
 }
 
 @Composable

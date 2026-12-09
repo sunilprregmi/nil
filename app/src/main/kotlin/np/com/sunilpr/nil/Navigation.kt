@@ -123,7 +123,10 @@ fun MainNavigation(start: List<NavKey>) {
   val top = backStack.lastOrNull()
   val isTab = top == Home || top == Search || top == Samples || top == SingleStream || top == Settings
   var lastTab by remember { mutableStateOf<NavKey>(Home) }
-  LaunchedEffect(top) { if (isTab && top != null) lastTab = top }
+  LaunchedEffect(top) {
+    val current: NavKey? = top
+    if (isTab && current != null) lastTab = current
+  }
   val reveal by animateFloatAsState(if (isTab) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "bar")
   val swipeReach = reachableEnabled() && !DeviceCapabilities.isOneUi && top !is Player && top !is SamplePlayer
   val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }

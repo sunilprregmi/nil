@@ -42,7 +42,7 @@ import np.com.sunilpr.nil.data.UpdateWorker
 import np.com.sunilpr.nil.data.UserAgentMode
 
 private val UPDATE_PRESETS = listOf(
-  0 to "No update", 30 to "30 min", 60 to "1 hr", 180 to "3 hr", 360 to "6 hr", 720 to "12 hr", 1440 to "24 hr",
+  0 to "Off", 30 to "30 min", 60 to "1 hr", 180 to "3 hr", 360 to "6 hr", 720 to "12 hr", 1440 to "24 hr",
 )
 
 @Composable
@@ -67,6 +67,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
   var customText by rememberSaveable { mutableStateOf("") }
   var agentMode by rememberSaveable { mutableStateOf(UserAgentMode.SOURCE) }
   var agentText by rememberSaveable { mutableStateOf("") }
+  var more by rememberSaveable { mutableStateOf(false) }
   var proxyType by rememberSaveable { mutableStateOf(ProxyType.NONE) }
   var proxyHost by rememberSaveable { mutableStateOf("") }
   var proxyPort by rememberSaveable { mutableStateOf("") }
@@ -122,6 +123,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
   val checked = validateProvider(name, type, url, fileUri, fileName, proxyType, proxyHost, proxyPort)
 
   val errors = if (source.isNotEmpty() && source == originalSource) checked.copy(source = null) else checked
+  LaunchedEffect(submitted) { if (submitted && errors.proxy != null) more = true }
 
   Scaffold(
     topBar = {
@@ -142,8 +144,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
           Button(
             onClick = {
               submitted = true
-              if (!errors.isValid) {
-              } else {
+              if (errors.isValid) {
                 val value = when (logoType) {
                   LogoType.DEFAULT -> null
                   LogoType.BUILTIN -> builtIn
@@ -188,8 +189,6 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        run {
-          run {
             val nameError = errors.name.takeIf { submitted }
             OutlinedTextField(
               value = name,
@@ -201,7 +200,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
               modifier = Modifier.fillMaxWidth(),
             )
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-              listOf(SourceType.URL to "M3U URL", SourceType.FILE to "M3U file").forEachIndexed { i, (value, label) ->
+              listOf(SourceType.URL to "URL", SourceType.FILE to "File").forEachIndexed { i, (value, label) ->
                 SegmentedButton(
                   selected = type == value,
                   onClick = { type = value },
@@ -214,7 +213,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
               OutlinedTextField(
                 value = url,
                 onValueChange = { url = it },
-                label = { Text("Playlist URL") },
+                label = { Text("Playlist link") },
                 singleLine = true,
                 trailingIcon = {
                   IconButton(onClick = {
@@ -236,15 +235,58 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
               ) { Text(fileName.ifEmpty { "Choose file" }) }
               sourceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-            UserAgentPicker(agentMode, agentText, { agentMode = it }, { agentText = it })
+
+          TextButton(onClick = { more = !more }) { Text(if (more) "Less" else "More") }
+          if (more) {
+          SectionTitle("Logo")
+          LogoPicker(
+            type = logoType,
+            builtIn = builtIn,
+            url = logoUrl,
+            onType = { logoType = it },
+            onBuiltIn = { builtIn = it },
+            onUrl = { logoUrl = it },
+            seed = providerId,
+          )
+
+          SectionTitle("Update")
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            UPDATE_PRESETS.forEach { (minutes, label) ->
+              FilterChip(
+                selected = !customUpdate && updateMinutes == minutes,
+                onClick = {
+                  customUpdate = false
+                  updateMinutes = minutes
+                },
+                label = { Text(label) },
+              )
+            }
+            FilterChip(
+              selected = customUpdate,
+              onClick = {
+                customUpdate = true
+                updateMinutes = customText.toIntOrNull()?.coerceAtLeast(UpdateWorker.MIN_MINUTES) ?: 0
+              },
+              label = { Text("Custom") },
+            )
+          }
+          if (customUpdate) {
+            OutlinedTextField(
+              value = customText,
+              onValueChange = { text ->
+                customText = text.filter { it.isDigit() }.take(6)
+                updateMinutes = customText.toIntOrNull()?.coerceAtLeast(UpdateWorker.MIN_MINUTES) ?: 0
+              },
+              label = { Text("Minutes") },
+              supportingText = { Text("Min ${UpdateWorker.MIN_MINUTES}") },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+              modifier = Modifier.fillMaxWidth(),
+            )
           }
 
+            UserAgentPicker(agentMode, agentText, { agentMode = it }, { agentText = it })
           SectionTitle("Proxy")
-          Text(
-            "Send this provider's playlist download and channel streams through a proxy. Other providers are not affected.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
           SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             ProxyType.entries.forEachIndexed { i, value ->
               SegmentedButton(
@@ -259,7 +301,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
             OutlinedTextField(
               value = proxyHost,
               onValueChange = { proxyHost = it.trim() },
-              label = { Text("Proxy address") },
+              label = { Text("Address") },
               singleLine = true,
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
               isError = proxyError != null,
@@ -278,67 +320,19 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
             OutlinedTextField(
               value = proxyUser,
               onValueChange = { proxyUser = it.replace("\n", "") },
-              label = { Text("Username (optional)") },
+              label = { Text("Username") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
               value = proxyPass,
               onValueChange = { proxyPass = it.replace("\n", "") },
-              label = { Text("Password (optional)") },
+              label = { Text("Password") },
               singleLine = true,
               visualTransformation = PasswordVisualTransformation(),
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
               modifier = Modifier.fillMaxWidth(),
             )
-          }
-
-          SectionTitle("Logo")
-          LogoPicker(
-            type = logoType,
-            builtIn = builtIn,
-            url = logoUrl,
-            onType = { logoType = it },
-            onBuiltIn = { builtIn = it },
-            onUrl = { logoUrl = it },
-          )
-
-          SectionTitle("Update")
-          run {
-            Text(
-              "Download the playlist again in the background, so new channels appear without opening the provider. " +
-                "Your favourites are kept.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-              Column(Modifier.padding(vertical = 4.dp)) {
-                UPDATE_PRESETS.forEach { (minutes, label) ->
-                  UpdateOption(label, !customUpdate && updateMinutes == minutes) {
-                    customUpdate = false
-                    updateMinutes = minutes
-                  }
-                }
-                UpdateOption("Custom", customUpdate) {
-                  customUpdate = true
-                  updateMinutes = customText.toIntOrNull()?.coerceAtLeast(UpdateWorker.MIN_MINUTES) ?: 0
-                }
-              }
-            }
-            if (customUpdate) {
-              OutlinedTextField(
-                value = customText,
-                onValueChange = { text ->
-                  customText = text.filter { it.isDigit() }.take(6)
-                  updateMinutes = customText.toIntOrNull()?.coerceAtLeast(UpdateWorker.MIN_MINUTES) ?: 0
-                },
-                label = { Text("Minutes between updates") },
-                supportingText = { Text("At least ${UpdateWorker.MIN_MINUTES} minutes. Android decides the exact time to save battery.") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-              )
-            }
           }
         }
       }
@@ -359,7 +353,7 @@ private fun UserAgentPicker(
   onText: (String) -> Unit,
 ) {
   Text("User agent", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-  val options = listOf(UserAgentMode.SOURCE to "From source", UserAgentMode.DEFAULT to "Default", UserAgentMode.CUSTOM to "Custom")
+  val options = listOf(UserAgentMode.SOURCE to "Auto", UserAgentMode.DEFAULT to "Default", UserAgentMode.CUSTOM to "Custom")
   SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
     options.forEachIndexed { i, (value, label) ->
       SegmentedButton(
@@ -369,15 +363,6 @@ private fun UserAgentPicker(
       ) { Text(label, maxLines = 1) }
     }
   }
-  Text(
-    when (mode) {
-      UserAgentMode.SOURCE -> "Use the user agent each channel asks for in the playlist."
-      UserAgentMode.DEFAULT -> "Ignore the playlist's user agents and use the app's default."
-      UserAgentMode.CUSTOM -> "Use your own user agent for the playlist download and every channel."
-    },
-    style = MaterialTheme.typography.bodyMedium,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-  )
   if (mode == UserAgentMode.CUSTOM) {
     OutlinedTextField(
       value = text,
@@ -390,22 +375,6 @@ private fun UserAgentPicker(
 }
 
 @Composable
-private fun UpdateOption(label: String, selected: Boolean, onClick: () -> Unit) {
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-      .heightIn(min = 56.dp)
-      .padding(horizontal = 16.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
-    RadioButton(selected = selected, onClick = null)
-    Text(label, style = MaterialTheme.typography.bodyLarge)
-  }
-}
-
-@Composable
 private fun LogoPicker(
   type: LogoType,
   builtIn: String,
@@ -413,6 +382,7 @@ private fun LogoPicker(
   onType: (LogoType) -> Unit,
   onBuiltIn: (String) -> Unit,
   onUrl: (String) -> Unit,
+  seed: Long = 0L,
 ) {
   Box(Modifier.fillMaxWidth(), Alignment.Center) {
     ProviderLogo(
@@ -423,10 +393,11 @@ private fun LogoPicker(
         LogoType.URL -> url.trim()
       },
       size = 96.dp,
+      seed = seed,
     )
   }
   SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-    val options = listOf(LogoType.DEFAULT to "Default", LogoType.BUILTIN to "Icons", LogoType.URL to "Image URL")
+    val options = listOf(LogoType.DEFAULT to "Auto", LogoType.BUILTIN to "Icon", LogoType.URL to "Image")
     options.forEachIndexed { i, (value, label) ->
       SegmentedButton(
         selected = type == value,
@@ -436,11 +407,7 @@ private fun LogoPicker(
     }
   }
   when (type) {
-    LogoType.DEFAULT -> Text(
-      "The standard TV icon.",
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    LogoType.DEFAULT -> Unit
     LogoType.BUILTIN -> FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
       builtInLogos.forEach { (key, icon) ->
         FilledIconToggleButton(checked = key == builtIn, onCheckedChange = { onBuiltIn(key) }) {
@@ -451,7 +418,7 @@ private fun LogoPicker(
     LogoType.URL -> OutlinedTextField(
       value = url,
       onValueChange = onUrl,
-      label = { Text("Image URL") },
+      label = { Text("Image link") },
       singleLine = true,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
       modifier = Modifier.fillMaxWidth(),

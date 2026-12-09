@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +29,6 @@ import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.LockState
 import np.com.sunilpr.nil.data.ParentalLock
-import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.data.channelGrid
 import np.com.sunilpr.nil.data.setChannelGrid
 import np.com.sunilpr.nil.data.setGroupLocked
@@ -38,7 +36,10 @@ import np.com.sunilpr.nil.data.unlockWithPin
 import np.com.sunilpr.nil.ui.GroupLockDialog
 import np.com.sunilpr.nil.ui.NewPinDialog
 import np.com.sunilpr.nil.ui.PinDialog
+import np.com.sunilpr.nil.ui.ReachableTopBar
 import np.com.sunilpr.nil.ui.ScrollingText
+import np.com.sunilpr.nil.ui.reachHandle
+import np.com.sunilpr.nil.ui.reachableScroll
 
 @Composable
 fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit) {
@@ -90,9 +91,13 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
     if (hasRecents == false && filters.recentOnly) viewModel.setGroup(null)
   }
 
+  val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   Scaffold(
+    modifier = Modifier.reachableScroll(scroll),
     topBar = {
-      TopAppBar(
+      ReachableTopBar(
+        scroll = scroll,
+        large = false,
         title = { ScrollingText(provider?.name.orEmpty()) },
         navigationIcon = {
           IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), "Back") }
@@ -128,70 +133,73 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
     snackbarHost = { SnackbarHost(snackbar) },
   ) { padding ->
     Column(Modifier.fillMaxSize().padding(padding)) {
-      OutlinedTextField(
-        value = filters.search,
-        onValueChange = viewModel::setSearch,
-        placeholder = { Text("Search channels") },
-        singleLine = true,
-        shape = MaterialTheme.shapes.extraLarge,
-        trailingIcon = if (filters.search.isEmpty()) null else {
-          { TextButton(onClick = { viewModel.setSearch("") }) { Text("Clear") } }
-        },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-      )
-      LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        item {
-          FilterChip(
-            selected = filters.group == null && !filters.favouritesOnly && !filters.recentOnly,
-            onClick = { viewModel.setGroup(null) },
-            label = { Text("All") },
-          )
-        }
-        if (hasRecents == true) {
+      Column(Modifier.reachHandle(scroll)) {
+        OutlinedTextField(
+          value = filters.search,
+          onValueChange = viewModel::setSearch,
+          placeholder = { Text("Search channels") },
+          singleLine = true,
+          shape = MaterialTheme.shapes.extraLarge,
+          trailingIcon = if (filters.search.isEmpty()) null else {
+            { TextButton(onClick = { viewModel.setSearch("") }) { Text("Clear") } }
+          },
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+        LazyRow(
+          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           item {
             FilterChip(
-              selected = filters.recentOnly,
-              onClick = viewModel::showRecent,
-              label = { Text("Recently Played") },
-              leadingIcon = {
-                Icon(painterResource(R.drawable.ic_timer), null, Modifier.size(FilterChipDefaults.IconSize))
+              selected = filters.group == null && !filters.favouritesOnly && !filters.recentOnly,
+              onClick = { viewModel.setGroup(null) },
+              label = { Text("All") },
+            )
+          }
+          if (hasRecents == true) {
+            item {
+              FilterChip(
+                selected = filters.recentOnly,
+                onClick = viewModel::showRecent,
+                label = { Text("Recently Played") },
+                leadingIcon = {
+                  Icon(painterResource(R.drawable.ic_timer), null, Modifier.size(FilterChipDefaults.IconSize))
+                },
+              )
+            }
+          }
+          if (hasFavourites == true) {
+            item {
+              FilterChip(
+                selected = filters.favouritesOnly,
+                onClick = viewModel::showFavourites,
+                label = { Text("Favourites") },
+                leadingIcon = {
+                  Icon(painterResource(R.drawable.ic_star), null, Modifier.size(FilterChipDefaults.IconSize))
+                },
+              )
+            }
+          }
+          items(groups, key = { it }) { group ->
+            val isLocked = lockState.pinSet && !unlocked && ParentalLock.key(providerId, group) in lockState.locked
+            LongPressChip(
+              selected = filters.group == group,
+              onClick = { if (isLocked) askPinFor = group else viewModel.setGroup(group) },
+              onLongClick = {
+                when {
+                  !lockState.pinSet -> { afterAuth = group; setPin = true }
+                  !unlocked -> { afterAuth = group; askUnlock = true }
+                  else -> groupOptions = group
+                }
               },
+              label = { ScrollingText(group, Modifier.widthIn(max = 140.dp)) },
+              leadingIcon = if (isLocked) {
+                { Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(FilterChipDefaults.IconSize)) }
+              } else null,
             )
           }
         }
-        if (hasFavourites == true) {
-          item {
-            FilterChip(
-              selected = filters.favouritesOnly,
-              onClick = viewModel::showFavourites,
-              label = { Text("Favourites") },
-              leadingIcon = {
-                Icon(painterResource(R.drawable.ic_star), null, Modifier.size(FilterChipDefaults.IconSize))
-              },
-            )
-          }
-        }
-        items(groups, key = { it }) { group ->
-          val isLocked = lockState.pinSet && !unlocked && ParentalLock.key(providerId, group) in lockState.locked
-          LongPressChip(
-            selected = filters.group == group,
-            onClick = { if (isLocked) askPinFor = group else viewModel.setGroup(group) },
-            onLongClick = {
-              when {
-                !lockState.pinSet -> { afterAuth = group; setPin = true }
-                !unlocked -> { afterAuth = group; askUnlock = true }
-                else -> groupOptions = group
-              }
-            },
-            label = { ScrollingText(group, Modifier.widthIn(max = 140.dp)) },
-            leadingIcon = if (isLocked) {
-              { Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(FilterChipDefaults.IconSize)) }
-            } else null,
-          )
-        }
+
       }
 
       val list: @Composable () -> Unit = {
@@ -261,15 +269,7 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
         )
       }
       if (manage) GroupLockDialog(providerId, allGroups, lockState, onDismiss = { manage = false })
-      if (provider?.sourceType == SourceType.URL) {
-        PullToRefreshBox(
-          isRefreshing = refreshing,
-          onRefresh = viewModel::refresh,
-          modifier = Modifier.fillMaxSize(),
-        ) { list() }
-      } else {
-        list()
-      }
+      list()
     }
   }
 }

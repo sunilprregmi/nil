@@ -712,7 +712,7 @@ private fun PlayerContent(
         exit = slideOutHorizontally { it },
         modifier = Modifier.align(Alignment.CenterEnd).predictiveBackPanel { backProgress },
       ) {
-        TrackPanel(engine.sections, onClose = { showTracks = false })
+        TrackPanel(engine.sections)
       }
       AnimatedVisibility(
         visible = showChannels,
@@ -725,7 +725,6 @@ private fun PlayerContent(
           currentId = channel.id,
           currentGroup = channel.group,
           onSelect = onSelect,
-          onClose = { showChannels = false },
         )
       }
       AnimatedVisibility(

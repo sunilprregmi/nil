@@ -33,8 +33,6 @@ import np.com.sunilpr.nil.ui.ScrollingText
 
 @Composable
 internal fun SidePanel(
-  title: String,
-  onClose: () -> Unit,
   modifier: Modifier = Modifier,
   maxWidth: Dp = 460.dp,
   minWidth: Dp = 320.dp,
@@ -153,8 +151,6 @@ internal fun MorePanel(
   var page by rememberSaveable { mutableStateOf(MorePage.ROOT) }
   androidx.activity.compose.BackHandler(enabled = page != MorePage.ROOT) { page = MorePage.ROOT }
   SidePanel(
-    title = page.title,
-    onClose = { if (page == MorePage.ROOT) onClose() else page = MorePage.ROOT },
     modifier = modifier,
     subtitle = page.title.takeIf { page != MorePage.ROOT },
   ) {
