@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -64,6 +66,12 @@ internal fun PlayerControls(
   onMore: () -> Unit,
 ) {
   val recording = engine.seekable
+  val density = LocalDensity.current
+  val layoutDirection = LocalLayoutDirection.current
+  val gestures = WindowInsets.systemGestures
+  val gestureStart = with(density) { gestures.getLeft(density, layoutDirection).toDp() }
+  val gestureEnd = with(density) { gestures.getRight(density, layoutDirection).toDp() }
+  val sideGap = if (landscape) 24.dp else 8.dp
   Box(
     Modifier
       .fillMaxSize()
@@ -80,7 +88,7 @@ internal fun PlayerControls(
     Modifier
       .fillMaxSize()
       .safeDrawingPadding()
-      .padding(horizontal = if (landscape) 24.dp else 8.dp, vertical = 8.dp)
+      .padding(start = maxOf(sideGap, gestureStart), end = maxOf(sideGap, gestureEnd), top = 8.dp, bottom = 8.dp)
       .padding(np.com.sunilpr.nil.ui.rememberCornerInset()),
   ) {
     Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
@@ -100,7 +108,7 @@ internal fun PlayerControls(
     }
     }
 
-    Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp).fillMaxWidth()) {
+    Column(Modifier.align(Alignment.BottomCenter).then(if (landscape) Modifier.fillMaxWidth() else Modifier.widthIn(max = 720.dp).fillMaxWidth())) {
       if (recording) {
         val shown = scrub ?: engine.position
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {

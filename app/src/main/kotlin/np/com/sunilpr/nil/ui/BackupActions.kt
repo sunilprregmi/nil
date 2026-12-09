@@ -28,7 +28,7 @@ fun rememberBackupFileImporter(onBusy: (Boolean) -> Unit = {}, onDone: (String) 
       Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
   }
-  return { launcher.launch(arrayOf("*/*")) }
+  return { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); launcher.launch(arrayOf("*/*")) }
 }
 
 @Composable
@@ -44,5 +44,5 @@ fun rememberBackupFileExporter(): () -> Unit {
       Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
   }
-  return { launcher.launch("nil-player-backup.json") }
+  return { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); launcher.launch("nil-player-backup.json") }
 }

@@ -213,7 +213,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
               )
             } else {
               FilledTonalButton(
-                onClick = { picker.launch(arrayOf("*/*")) },
+                onClick = { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); picker.launch(arrayOf("*/*")) },
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
               ) { Text(fileName.ifEmpty { "Choose file" }) }

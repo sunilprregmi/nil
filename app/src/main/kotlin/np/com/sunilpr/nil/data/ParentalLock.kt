@@ -1,13 +1,18 @@
 package np.com.sunilpr.nil.data
 
 import android.content.Context
-import android.os.SystemClock
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.security.MessageDigest
 import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +26,8 @@ private val saltKey = stringPreferencesKey("pin_salt")
 private val hashKey = stringPreferencesKey("pin_hash")
 private val lockedKey = stringSetPreferencesKey("locked_groups")
 private val hiddenKey = stringSetPreferencesKey("hidden_groups")
+private val failuresKey = intPreferencesKey("pin_failures")
+private val blockedUntilKey = longPreferencesKey("pin_blocked_until")
 
 data class LockState(
   val pinSet: Boolean = false,
@@ -32,30 +39,63 @@ object ParentalLock {
   private val open = MutableStateFlow(false)
   val unlocked: StateFlow<Boolean> = open.asStateFlow()
 
-  private var failures = 0
-  private var blockedUntil = 0L
+  internal const val MAX_FAILURES = 5
+  internal const val LOCK_MS = 30_000L
 
   fun unlock() { open.value = true }
   fun lockNow() { open.value = false }
 
+  @Volatile private var keepThroughStop = false
+
+  fun keepThroughNextStop() { keepThroughStop = true }
+
+  fun onActivityStarted() { keepThroughStop = false }
+
+  fun onActivityStopped(changingConfigurations: Boolean) {
+    if (!changingConfigurations && !keepThroughStop) lockNow()
+  }
+
   fun key(providerId: Long, group: String) = "$providerId\u0001$group"
 
-  internal fun waitMessage(): String? {
-    val left = blockedUntil - SystemClock.elapsedRealtime()
-    return if (left > 0) "Too many tries. Wait ${(left + 999) / 1000} s." else null
+  internal fun secondsLeft(blockedUntil: Long, now: Long): Long {
+    val left = (blockedUntil - now).coerceAtMost(LOCK_MS)
+    return if (left > 0) (left + 999) / 1000 else 0
   }
+}
 
-  internal fun failed(): String {
-    failures++
-    if (failures >= 5) {
-      failures = 0
-      blockedUntil = SystemClock.elapsedRealtime() + 30_000L
-      return "Too many tries. Wait 30 s."
+internal object PinHash {
+  const val ITERATIONS = 120_000
+  private const val PREFIX = "pbkdf2$"
+
+  fun newSalt(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.toHex()
+
+  fun isLegacy(stored: String) = !stored.startsWith(PREFIX)
+
+  fun create(salt: String, pin: String): String = PREFIX + ITERATIONS + "$" + derive(salt, pin, ITERATIONS)
+
+  fun matches(salt: String, pin: String, stored: String): Boolean {
+    val expected = if (isLegacy(stored)) {
+      legacy(salt, pin)
+    } else {
+      val iterations = stored.removePrefix(PREFIX).substringBefore('$').toIntOrNull() ?: return false
+      PREFIX + iterations + "$" + derive(salt, pin, iterations)
     }
-    return "Wrong PIN"
+    return MessageDigest.isEqual(expected.toByteArray(), stored.toByteArray())
   }
 
-  internal fun succeeded() { failures = 0 }
+  fun legacy(salt: String, pin: String): String =
+    MessageDigest.getInstance("SHA-256").digest((salt + pin).toByteArray()).toHex()
+
+  private fun derive(salt: String, pin: String, iterations: Int): String {
+    val spec = PBEKeySpec(pin.toCharArray(), salt.toByteArray(), iterations, 256)
+    try {
+      return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded.toHex()
+    } finally {
+      spec.clearPassword()
+    }
+  }
+
+  private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 }
 
 fun Context.lockState(): Flow<LockState> = lockStore.data.map {
@@ -72,30 +112,49 @@ fun Context.hiddenGroups(): Flow<Set<String>> =
     if (!state.pinSet || open) emptySet() else state.hidden
   }
 
-private fun hash(salt: String, pin: String): String =
-  MessageDigest.getInstance("SHA-256").digest((salt + pin).toByteArray()).joinToString("") { "%02x".format(it) }
-
 suspend fun Context.setPin(pin: String) {
-  val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+  val salt = PinHash.newSalt()
+  val hashed = withContext(Dispatchers.Default) { PinHash.create(salt, pin) }
   lockStore.edit {
     it[saltKey] = salt
-    it[hashKey] = hash(salt, pin)
+    it[hashKey] = hashed
+    it.remove(failuresKey)
+    it.remove(blockedUntilKey)
   }
 }
 
 suspend fun Context.verifyPin(pin: String): String? {
-  ParentalLock.waitMessage()?.let { return it }
   val prefs = lockStore.data.first()
   val salt = prefs[saltKey]
   val stored = prefs[hashKey]
   if (salt == null || stored == null) return null
-  val same = MessageDigest.isEqual(hash(salt, pin).toByteArray(), stored.toByteArray())
-  return if (same) {
-    ParentalLock.succeeded()
-    null
-  } else {
-    ParentalLock.failed()
+
+  val waitSeconds = ParentalLock.secondsLeft(prefs[blockedUntilKey] ?: 0L, System.currentTimeMillis())
+  if (waitSeconds > 0) return "Too many tries. Wait $waitSeconds s."
+
+  val same = withContext(Dispatchers.Default) { PinHash.matches(salt, pin, stored) }
+  if (same) {
+    val upgraded = if (PinHash.isLegacy(stored)) withContext(Dispatchers.Default) { PinHash.create(salt, pin) } else null
+    lockStore.edit {
+      if (upgraded != null) it[hashKey] = upgraded
+      it.remove(failuresKey)
+      it.remove(blockedUntilKey)
+    }
+    return null
   }
+
+  var message = "Wrong PIN"
+  lockStore.edit {
+    val failures = (it[failuresKey] ?: 0) + 1
+    if (failures >= ParentalLock.MAX_FAILURES) {
+      it[failuresKey] = 0
+      it[blockedUntilKey] = System.currentTimeMillis() + ParentalLock.LOCK_MS
+      message = "Too many tries. Wait ${ParentalLock.LOCK_MS / 1000} s."
+    } else {
+      it[failuresKey] = failures
+    }
+  }
+  return message
 }
 
 suspend fun Context.unlockWithPin(pin: String): String? =
@@ -107,6 +166,8 @@ suspend fun Context.removePin() {
     it.remove(hashKey)
     it.remove(lockedKey)
     it.remove(hiddenKey)
+    it.remove(failuresKey)
+    it.remove(blockedUntilKey)
   }
   ParentalLock.lockNow()
 }

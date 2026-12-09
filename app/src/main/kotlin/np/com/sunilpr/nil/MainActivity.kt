@@ -41,9 +41,14 @@ import np.com.sunilpr.nil.ui.theme.ImmersiveState
 import np.com.sunilpr.nil.ui.theme.NilPlayerTheme
 
 class MainActivity : ComponentActivity() {
+  override fun onStart() {
+    super.onStart()
+    np.com.sunilpr.nil.data.ParentalLock.onActivityStarted()
+  }
+
   override fun onStop() {
     super.onStop()
-    np.com.sunilpr.nil.data.ParentalLock.lockNow()
+    np.com.sunilpr.nil.data.ParentalLock.onActivityStopped(isChangingConfigurations)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {

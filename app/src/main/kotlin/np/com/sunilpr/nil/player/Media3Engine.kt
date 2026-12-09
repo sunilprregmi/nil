@@ -58,6 +58,8 @@ class Media3Engine(
 
   private var reconnects = 0
 
+  private var controlsChanged: (() -> Unit)? = null
+
   private val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
   private val countdown = object : Runnable {
@@ -88,11 +90,15 @@ class Media3Engine(
   private val listener = object : Player.Listener {
     override fun onPlaybackStateChanged(state: Int) {
       buffering = state == Player.STATE_BUFFERING
+      controlsChanged?.invoke()
       if (state == Player.STATE_READY) { error = null; reconnects = 0; cancelAutoRetry() }
     }
 
     override fun onAudioSessionIdChanged(audioSessionId: Int) = attachEnhancer(audioSessionId)
-    override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+      playing = isPlaying
+      controlsChanged?.invoke()
+    }
     override fun onTracksChanged(tracks: Tracks) {
       restoreAudio(tracks)
       refreshSections()
@@ -292,8 +298,21 @@ class Media3Engine(
     if (bps > 0) add("Bandwidth" to String.format(Locale.US, "%.1f Mbps", bps / 1_000_000f))
   }
 
+  fun mediaControls(steps: Boolean, onStep: (forward: Boolean) -> Unit): BackgroundControls = object : BackgroundControls {
+    override val title: String get() = channel?.name.orEmpty()
+    override val isPlaying: Boolean get() = playing
+    override val isBuffering: Boolean get() = buffering
+    override val canStep: Boolean = steps
+    override fun play() = this@Media3Engine.play()
+    override fun pause() = this@Media3Engine.pause()
+    override fun next() = onStep(true)
+    override fun previous() = onStep(false)
+    override fun setChangeListener(listener: (() -> Unit)?) { controlsChanged = listener }
+  }
+
   override fun load(channel: Channel) {
     this.channel = channel
+    controlsChanged?.invoke()
     changeSpeed(1f)
     seekable = false
     sections = emptyList()
@@ -345,6 +364,7 @@ class Media3Engine(
   override fun pause() = player.pause()
 
   override fun release() {
+    controlsChanged = null
     retryHandler.removeCallbacksAndMessages(null)
     retryIn = null
     player.removeListener(listener)

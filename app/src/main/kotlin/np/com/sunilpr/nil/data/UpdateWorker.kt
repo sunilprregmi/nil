@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.*
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
 
@@ -34,6 +35,11 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       Result.success()
     } catch (e: ImportException) {
       notify(provider, "Couldn't update: " + e.message.orEmpty())
+      Result.success()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      notify(provider, "Couldn't update the playlist")
       Result.success()
     }
   }

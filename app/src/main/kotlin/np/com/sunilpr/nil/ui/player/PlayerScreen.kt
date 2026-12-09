@@ -40,6 +40,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -218,6 +219,8 @@ private fun PlayerContent(
   var inPip by remember { mutableStateOf(activity?.isInPictureInPictureMode == true) }
   val hasPip = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
   val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+  val gestureInsets = WindowInsets.systemGestures
+  val layoutDirection = LocalLayoutDirection.current
 
   DisposableEffect(engine) {
     onDispose { engine.release() }
@@ -228,12 +231,26 @@ private fun PlayerContent(
     engine.load(channel)
   }
   LaunchedEffect(engine, showStats) { engine.statsEnabled = showStats }
-  DisposableEffect(backgroundOn) {
+  var serviceFailed by remember { mutableStateOf(false) }
+  val backgroundActive = backgroundOn && !serviceFailed
+  DisposableEffect(backgroundOn, engine) {
     val intent = android.content.Intent(context, PlaybackService::class.java)
+    var started = false
     if (backgroundOn) {
-      try { androidx.core.content.ContextCompat.startForegroundService(context, intent) } catch (_: Exception) {}
+      PlaybackService.attach(engine.mediaControls(steps = !isSample, onStep = { latestStep(it) }))
+      try {
+        androidx.core.content.ContextCompat.startForegroundService(context, intent)
+        started = true
+      } catch (_: IllegalStateException) {
+        serviceFailed = true
+      } catch (_: SecurityException) {
+        serviceFailed = true
+      }
     }
-    onDispose { if (backgroundOn) context.stopService(intent) }
+    onDispose {
+      PlaybackService.detach()
+      if (started) context.stopService(intent)
+    }
   }
   var sleepAt by remember { mutableLongStateOf(0L) }
   var sleepMinutes by remember { mutableIntStateOf(0) }
@@ -254,15 +271,15 @@ private fun PlayerContent(
   }
 
   val lifecycleOwner = LocalLifecycleOwner.current
-  DisposableEffect(lifecycleOwner, engine, backgroundOn) {
+  DisposableEffect(lifecycleOwner, engine, backgroundActive) {
     var wasPlaying = false
     val observer = LifecycleEventObserver { _, event ->
       when (event) {
         Lifecycle.Event.ON_STOP ->
-          if (backgroundOn) engine.setVideoEnabled(false)
+          if (backgroundActive) engine.setVideoEnabled(false)
           else { wasPlaying = engine.playing || engine.buffering; engine.pause() }
         Lifecycle.Event.ON_START -> {
-          if (backgroundOn) engine.setVideoEnabled(true)
+          if (backgroundActive) engine.setVideoEnabled(true)
           else if (wasPlaying && engine.error == null) engine.play()
         }
         else -> Unit
@@ -426,6 +443,9 @@ private fun PlayerContent(
       showHud(Hud(kind, total / cap, text = "${(total * 100).roundToInt()}", boosted = boost > 0f))
     }
   }
+  LaunchedEffect(serviceFailed) {
+    if (serviceFailed) showHud(Hud(HudKind.MESSAGE, text = "Background playback is not available right now"))
+  }
   LaunchedEffect(engine.notice) {
     engine.notice?.let { showHud(Hud(HudKind.MESSAGE, text = it)); engine.consumeNotice() }
   }
@@ -511,13 +531,22 @@ private fun PlayerContent(
               adjust(kind, -dragY / size.height * 1.3f)
             }
           }
-          .pointerInput(engine, locked, options.swipeChannels) {
+          .pointerInput(engine, locked, options.swipeChannels, landscape) {
             if (locked || !options.swipeChannels) return@pointerInput
+            val edge = maxOf(
+              gestureInsets.getLeft(this, layoutDirection),
+              gestureInsets.getRight(this, layoutDirection),
+              24.dp.roundToPx(),
+            ) + 12.dp.roundToPx()
             var moved = 0f
+            var fromEdge = false
             detectHorizontalDragGestures(
-              onDragStart = { moved = 0f },
+              onDragStart = { start ->
+                moved = 0f
+                fromEdge = start.x < edge || start.x > size.width - edge
+              },
               onDragEnd = {
-                if (!isSample && abs(moved) > size.width * 0.12f) {
+                if (!fromEdge && !isSample && abs(moved) > size.width * 0.12f) {
                   val forward = moved < 0
                   showHud(Hud(HudKind.MESSAGE, text = if (forward) "Next channel" else "Previous channel"))
                   latestStep(forward)
@@ -525,7 +554,7 @@ private fun PlayerContent(
               },
               onDragCancel = {},
             ) { change, dragX ->
-              change.consume()
+              if (!fromEdge) change.consume()
               moved += dragX
             }
           }
