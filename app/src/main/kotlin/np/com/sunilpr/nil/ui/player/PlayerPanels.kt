@@ -31,23 +31,6 @@ import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.DecoderMode
 import np.com.sunilpr.nil.ui.ScrollingText
 
-internal val PanelScheme = darkColorScheme(
-  primary = Color(0xFFA8C7FA),
-  onPrimary = Color(0xFF062E6F),
-  primaryContainer = Color(0xFF284777),
-  onPrimaryContainer = Color(0xFFD3E3FD),
-  secondary = Color(0xFFBEC6DC),
-  onSecondary = Color(0xFF283141),
-  secondaryContainer = Color(0xFF3A4254),
-  onSecondaryContainer = Color(0xFFE3E8F5),
-  surface = Color(0xFF0E1014),
-  onSurface = Color.White,
-  surfaceVariant = Color(0xFF2B2F38),
-  onSurfaceVariant = Color(0xFFC4C7D0),
-  outline = Color(0xFF8E919A),
-  outlineVariant = Color(0xFF44474F),
-)
-
 @Composable
 internal fun SidePanel(
   title: String,
@@ -69,10 +52,10 @@ internal fun SidePanel(
   val density = LocalDensity.current
   val steady = remember(density.density, density.fontScale) { Density(density.density, density.fontScale.coerceIn(0.85f, 1.15f)) }
   CompositionLocalProvider(LocalDensity provides steady) {
-    MaterialExpressiveTheme(colorScheme = PanelScheme, motionScheme = MotionScheme.expressive()) {
+    MaterialExpressiveTheme(colorScheme = MaterialTheme.colorScheme, motionScheme = MotionScheme.expressive()) {
       Surface(
         modifier = if (portrait) modifier.fillMaxSize() else modifier.fillMaxHeight().width(panelWidth),
-        color = Color(0xFF0E1014).copy(alpha = 0.92f),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
         contentColor = Color.White,
         shape = if (portrait) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = corner, bottomEnd = corner),
       ) {

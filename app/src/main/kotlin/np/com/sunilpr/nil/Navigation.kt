@@ -11,6 +11,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import np.com.sunilpr.nil.ui.rememberScreenCorner
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -61,6 +70,13 @@ private fun sharedAxisX(forward: Boolean, distance: Int): ContentTransform {
       fadeOut(tween(90, easing = FastOutLinearInEasing)))
 }
 
+private fun predictiveBack(edge: Int, distance: Int): ContentTransform {
+  val sign = if (edge == 0) -1 else 1
+  return slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { sign * distance } togetherWith
+    (scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.9f) +
+      slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -sign * distance })
+}
+
 private fun fadeThrough(): ContentTransform =
   (fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing)) +
     scaleIn(tween(300, easing = FastOutSlowInEasing), initialScale = 0.92f)) togetherWith
@@ -71,6 +87,12 @@ fun MainNavigation(start: List<NavKey>) {
   val backStack = rememberNavBackStack(*start.toTypedArray())
   val context = LocalContext.current.applicationContext
   val scope = rememberCoroutineScope()
+  val corner = rememberScreenCorner()
+  val bg = MaterialTheme.colorScheme.background
+  val shape = RoundedCornerShape(corner)
+  val page: @Composable (@Composable () -> Unit) -> Unit = { content ->
+    Box(Modifier.fillMaxSize().clip(shape).background(bg)) { content() }
+  }
   val slide = with(LocalDensity.current) { 30.dp.roundToPx() }
   val go: (NavKey) -> Unit = { if (backStack.lastOrNull() != it) backStack.add(it) }
 
@@ -87,6 +109,11 @@ fun MainNavigation(start: List<NavKey>) {
     val link = incoming ?: return@LaunchedEffect
     Incoming.pending.value = null
     when (link) {
+      is IncomingLink.Shortcut -> when (link.target) {
+        "stream" -> tab(SingleStream)
+        "search" -> tab(Search)
+        "add" -> go(EditProvider())
+      }
       is IncomingLink.Problem -> Toast.makeText(context, link.text, Toast.LENGTH_LONG).show()
       is IncomingLink.Play -> go(SamplePlayer(link.name.ifBlank { streamName(link.url) }, link.url, group = link.category.ifBlank { "Samples" }))
       is IncomingLink.Add -> {
@@ -106,6 +133,7 @@ fun MainNavigation(start: List<NavKey>) {
 
   NavDisplay(
     backStack = backStack,
+    modifier = Modifier.background(bg),
     onBack = { backStack.removeLastOrNull() },
     transitionSpec = {
       if (isTabSwitch(initialState.entries, targetState.entries)) fadeThrough() else sharedAxisX(true, slide)
@@ -113,8 +141,8 @@ fun MainNavigation(start: List<NavKey>) {
     popTransitionSpec = {
       if (isTabSwitch(initialState.entries, targetState.entries)) fadeThrough() else sharedAxisX(false, slide)
     },
-    predictivePopTransitionSpec = {
-      if (isTabSwitch(initialState.entries, targetState.entries)) fadeThrough() else sharedAxisX(false, slide)
+    predictivePopTransitionSpec = { edge ->
+      if (isTabSwitch(initialState.entries, targetState.entries)) fadeThrough() else predictiveBack(edge, slide)
     },
     entryDecorators =
       listOf(
@@ -124,6 +152,7 @@ fun MainNavigation(start: List<NavKey>) {
     entryProvider =
       entryProvider {
         entry<Home>(metadata = TabEntry) {
+          page {
           HomeScreen(
             onAdd = { go(EditProvider()) },
             onOpen = {
@@ -133,39 +162,50 @@ fun MainNavigation(start: List<NavKey>) {
             onEdit = { go(EditProvider(it)) },
             bottomBar = { bar(Home) },
           )
+          }
         }
         entry<EditProvider> { key ->
+          page {
           AddProviderScreen(key.id, onBack = { backStack.removeLastOrNull() }, prefill = key)
+          }
         }
         entry<Channels> { key ->
+          page {
           ChannelsScreen(
             key.providerId,
             onBack = { backStack.removeLastOrNull() },
             onPlay = { go(Player(it)) },
           )
+          }
         }
-        entry<Player> { key -> PlayerScreen(key.channelId, onBack = { backStack.removeLastOrNull() }) }
-        entry<Search>(metadata = TabEntry) { SearchScreen(onPlay = { go(Player(it)) }, bottomBar = { bar(Search) }) }
+        entry<Player> { key -> page { PlayerScreen(key.channelId, onBack = { backStack.removeLastOrNull() }) } }
+        entry<Search>(metadata = TabEntry) { page { SearchScreen(onPlay = { go(Player(it)) }, bottomBar = { bar(Search) }) } }
         entry<Samples>(metadata = TabEntry) {
+          page {
           SamplesScreen(
             onPlay = { go(SamplePlayer(it.name, it.url, it.drmType, it.drmLicense)) },
             bottomBar = { bar(Samples) },
           )
+          }
         }
         entry<SingleStream>(metadata = TabEntry) {
+          page {
           StreamScreen(
             onPlay = { go(SamplePlayer(streamName(it.url), it.url, it.drmType, it.drmLicense, it.headers)) },
             bottomBar = { bar(SingleStream) },
           )
+          }
         }
         entry<SamplePlayer> { key ->
+          page {
           PlayerScreen(
             0L,
             onBack = { backStack.removeLastOrNull() },
             sample = Channel(id = -1, providerId = 0, name = key.name, group = key.group, streamUrl = key.url, drmType = key.drmType, drmLicense = key.drmLicense, headers = key.headers),
           )
+          }
         }
-        entry<Settings>(metadata = TabEntry) { SettingsScreen(bottomBar = { bar(Settings) }) }
+        entry<Settings>(metadata = TabEntry) { page { SettingsScreen(bottomBar = { bar(Settings) }) } }
       },
   )
 }

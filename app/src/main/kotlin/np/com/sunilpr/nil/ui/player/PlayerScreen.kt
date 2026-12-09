@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
+import np.com.sunilpr.nil.data.accentScheme
 import np.com.sunilpr.nil.data.AspectMode
 import np.com.sunilpr.nil.data.BufferSize
 import np.com.sunilpr.nil.data.Channel
@@ -107,9 +108,10 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
   }
 
   val loaded by produceState<Loaded?>(null, currentId) { value = Loaded(sample ?: repository.getChannel(currentId)) }
-  val ready = setup
+  val accent by produceState<np.com.sunilpr.nil.data.AccentScheme?>(null) { value = context.accentScheme().first() }
+  val ready = if (accent == null) null else setup
 
-  MaterialExpressiveTheme(colorScheme = PanelScheme, motionScheme = MotionScheme.expressive()) {
+  MaterialExpressiveTheme(colorScheme = remember(accent) { np.com.sunilpr.nil.ui.theme.colorSchemeFor(context, accent ?: np.com.sunilpr.nil.data.AccentScheme.MATERIAL_YOU, true) }, motionScheme = MotionScheme.expressive()) {
    CompositionLocalProvider(LocalContentColor provides Color.White) {
     val channel = loaded?.channel
     when {

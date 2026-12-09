@@ -20,12 +20,14 @@ sealed interface IncomingLink {
   ) : IncomingLink
 
   data class Play(val url: String, val name: String, val category: String) : IncomingLink
+  data class Shortcut(val target: String) : IncomingLink
   data class Problem(val text: String) : IncomingLink
 }
 
 object Incoming {
   const val ACTION_ADD = "np.com.sunilpr.nil.action.ADD"
   const val ACTION_PLAY = "np.com.sunilpr.nil.action.PLAY"
+  const val ACTION_SHORTCUT = "np.com.sunilpr.nil.action.SHORTCUT"
 
   val pending = MutableStateFlow<IncomingLink?>(null)
 
@@ -42,6 +44,7 @@ object Incoming {
       (data?.takeIf { it.isHierarchical }?.getQueryParameter(key) ?: intent.getStringExtra(key)).orEmpty().trim()
 
     when {
+      intent.action == ACTION_SHORTCUT -> return IncomingLink.Shortcut(intent.getStringExtra("target").orEmpty())
       intent.action == ACTION_PLAY || (data?.scheme == "nil" && data.host.equals("play", true)) -> {
         val url = value("url")
         if (!isStream(url)) return IncomingLink.Problem("This link has no valid stream URL")

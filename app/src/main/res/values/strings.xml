@@ -3,4 +3,10 @@
     <string name="samples_url" translatable="false">https://github.com/sunilprregmi/texts/raw/main/nil/sample.json</string>
     <string name="project_url" translatable="false">https://github.com/sunilprregmi/nil/</string>
     <string name="developer_url" translatable="false">https://sunilprasad.com.np</string>
+    <string name="shortcut_stream_short">Stream</string>
+    <string name="shortcut_stream_long">Play a stream</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search channels</string>
+    <string name="shortcut_add_short">Add provider</string>
+    <string name="shortcut_add_long">Add a provider</string>
 </resources>

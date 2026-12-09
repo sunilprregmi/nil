@@ -280,6 +280,14 @@ suspend fun Context.setImmersiveMode(enabled: Boolean) {
   dataStore.edit { it[immersiveKey] = enabled }
 }
 
+private val hideAddProviderKey = booleanPreferencesKey("hide_home_add_provider")
+
+fun Context.hideHomeAddProvider() = dataStore.data.map { it[hideAddProviderKey] ?: false }
+
+suspend fun Context.setHideHomeAddProvider(enabled: Boolean) {
+  dataStore.edit { it[hideAddProviderKey] = enabled }
+}
+
 fun Context.accentScheme() = dataStore.data.map { prefs ->
   AccentScheme.entries.firstOrNull { it.name == prefs[accentKey] } ?: AccentScheme.MATERIAL_YOU
 }

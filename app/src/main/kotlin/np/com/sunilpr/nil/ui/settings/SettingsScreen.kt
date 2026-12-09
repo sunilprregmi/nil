@@ -75,6 +75,7 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
   var qrExport by rememberSaveable { mutableStateOf(false) }
   var qrImport by rememberSaveable { mutableStateOf(false) }
   val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
+  val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
   val immersive by remember { context.immersiveMode() }.collectAsStateWithLifecycle(false)
   val accent by remember { context.accentScheme() }.collectAsStateWithLifecycle(AccentScheme.MATERIAL_YOU)
   val lock by remember { context.lockState() }.collectAsStateWithLifecycle(LockState())
@@ -111,6 +112,7 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit) {
         DialogRow(R.drawable.ic_home, "Start page", StartPage.entries, start, { it.label }) { scope.launch { context.setStartPage(it) } }
         SwitchRow(R.drawable.ic_brightness, "Amoled black", "Pure black background in dark theme", amoled) { scope.launch { context.setAmoledBlack(it) } }
         SwitchRow(R.drawable.ic_aspect, "Immersive mode", "Hide the navigation bar and status bar. Swipe from the edge to show them.", immersive) { scope.launch { context.setImmersiveMode(it) } }
+        SwitchRow(R.drawable.ic_home, "Hide add provider button", "Remove the button on the home page. Add providers from the launcher shortcut instead.", hideAdd) { scope.launch { context.setHideHomeAddProvider(it) } }
         AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
       }
 

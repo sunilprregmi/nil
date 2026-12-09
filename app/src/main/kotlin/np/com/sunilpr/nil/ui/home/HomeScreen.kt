@@ -32,6 +32,7 @@ import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.Provider
 import np.com.sunilpr.nil.data.SourceType
+import np.com.sunilpr.nil.data.hideHomeAddProvider
 import np.com.sunilpr.nil.data.homeGrid
 import np.com.sunilpr.nil.data.mergeDuplicates
 import np.com.sunilpr.nil.data.setHomeGrid
@@ -55,6 +56,7 @@ fun HomeScreen(
   val counts by remember(merge) { repository.observeCounts(merge) }.collectAsStateWithLifecycle(emptyList())
   val countOf = remember(counts) { counts.associate { it.providerId to it.total } }
   val grid by remember { context.homeGrid() }.collectAsStateWithLifecycle(null)
+  val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
   val scope = rememberCoroutineScope()
   var deleting by remember { mutableStateOf<Provider?>(null) }
   val importBackup = rememberBackupFileImporter()
@@ -80,7 +82,7 @@ fun HomeScreen(
       )
     },
     floatingActionButton = {
-      ExtendedFloatingActionButton(onClick = onAdd) { Text("Add provider") }
+      if (!hideAdd || providers.isNullOrEmpty()) ExtendedFloatingActionButton(onClick = onAdd) { Text("Add provider") }
     },
     bottomBar = bottomBar,
   ) { padding ->
