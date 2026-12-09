@@ -40,6 +40,7 @@ class Media3Engine(
   skipSilence: Boolean = false,
   frameRateCheck: Boolean = false,
   private val rememberAudio: Boolean = true,
+  private val proxy: np.com.sunilpr.nil.data.ProxyConfig? = null,
 ) : PlaybackEngine() {
   private val player: ExoPlayer = StreamFactory.createPlayer(context, preferPhoneAudio, decoder, buffer)
   private var channel: Channel? = null
@@ -333,13 +334,38 @@ class Media3Engine(
     start()
   }
 
+  private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
+
+  private fun updateMulticast(url: String) {
+    if (!url.startsWith("udp://", ignoreCase = true)) {
+      releaseMulticast()
+      return
+    }
+    if (multicastLock != null) return
+    try {
+      val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+      multicastLock = wifi?.createMulticastLock("nil-udp")?.apply {
+        setReferenceCounted(false)
+        acquire()
+      }
+    } catch (_: Exception) {
+      multicastLock = null
+    }
+  }
+
+  private fun releaseMulticast() {
+    try { multicastLock?.takeIf { it.isHeld }?.release() } catch (_: Exception) {}
+    multicastLock = null
+  }
+
   private fun start() {
     val current = channel ?: return
+    updateMulticast(current.streamUrl)
     pendingAudio = if (rememberAudio) AudioMemory.get(context, current) else null
     cancelAutoRetry()
     error = null
     buffering = true
-    when (val prepared = StreamFactory.create(context, current, guesses.getOrNull(guess))) {
+    when (val prepared = StreamFactory.create(context, current, guesses.getOrNull(guess), proxy)) {
       is Prepared.Unsupported -> {
         player.stop()
         player.clearMediaItems()
@@ -367,6 +393,7 @@ class Media3Engine(
     controlsChanged = null
     retryHandler.removeCallbacksAndMessages(null)
     retryIn = null
+    releaseMulticast()
     player.removeListener(listener)
     try { enhancer?.release() } catch (_: Exception) {}
     enhancer = null

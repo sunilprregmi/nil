@@ -47,4 +47,12 @@ class M3uParserTest {
     assertEquals("https://m.example", channels[1].headers["Origin"])
     assertEquals("c=d", channels[1].headers["Cookie"])
   }
+
+  @Test
+  fun udpStreamsAreKept() {
+    val text = "#EXTM3U\n#EXTINF:-1,Multicast\nudp://@239.1.1.1:1234\n"
+    val channels = M3uParser.parse(text)
+    assertEquals(1, channels.size)
+    assertEquals("udp://@239.1.1.1:1234", channels[0].streamUrl)
+  }
 }

@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class Player(val channelId: Long) : NavKey
 @Serializable data object Search : NavKey
 @Serializable data object Settings : NavKey
+@Serializable data class SettingsPage(val section: String) : NavKey
 @Serializable data object Samples : NavKey
 @Serializable data object SingleStream : NavKey
 @Serializable data class SamplePlayer(val name: String, val url: String, val drmType: String? = null, val drmLicense: String? = null, val headers: Map<String, String> = emptyMap(), val group: String = "Samples") : NavKey

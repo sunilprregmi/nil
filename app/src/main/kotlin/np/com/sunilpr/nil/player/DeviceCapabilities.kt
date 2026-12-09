@@ -4,6 +4,8 @@ import android.media.MediaCodecInfo.CodecCapabilities
 import android.media.MediaCodecList
 
 object DeviceCapabilities {
+  val isOneUi: Boolean by lazy { android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) }
+
   private fun videoDecoders() = try {
     MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }
   } catch (_: Exception) {

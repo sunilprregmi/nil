@@ -188,6 +188,8 @@ enum class Flag(val key: String, val default: Boolean) {
   REMEMBER_AUDIO("remember_audio", true),
   SWIPE_CHANNELS("swipe_channels", true),
   HIDE_NO_URL("hide_no_url", true),
+  DOUBLE_TAP_SEEK("double_tap_seek", true),
+  HOLD_SPEED("hold_speed", true),
 }
 
 enum class ResumeMode(val label: String) { ASK("Ask"), OFF("Off"), ON("On") }
@@ -204,6 +206,8 @@ data class PlaybackOptions(
   val rememberAudio: Boolean = true,
   val autoRetrySeconds: Int = 5,
   val swipeChannels: Boolean = true,
+  val doubleTapSeek: Boolean = true,
+  val holdSpeed: Boolean = true,
 )
 
 data class ListOptions(
@@ -250,6 +254,8 @@ fun Context.playbackOptions() = dataStore.data.map { p ->
     rememberAudio = p.flag(Flag.REMEMBER_AUDIO),
     autoRetrySeconds = p[autoRetryKey] ?: 5,
     swipeChannels = p.flag(Flag.SWIPE_CHANNELS),
+    doubleTapSeek = p.flag(Flag.DOUBLE_TAP_SEEK),
+    holdSpeed = p.flag(Flag.HOLD_SPEED),
   )
 }
 
@@ -278,6 +284,14 @@ fun Context.immersiveMode() = dataStore.data.map { it[immersiveKey] ?: false }
 
 suspend fun Context.setImmersiveMode(enabled: Boolean) {
   dataStore.edit { it[immersiveKey] = enabled }
+}
+
+private val reachableKey = booleanPreferencesKey("reachable_mode")
+
+fun Context.reachableMode() = dataStore.data.map { it[reachableKey] ?: np.com.sunilpr.nil.player.DeviceCapabilities.isOneUi }
+
+suspend fun Context.setReachableMode(enabled: Boolean) {
+  dataStore.edit { it[reachableKey] = enabled }
 }
 
 private val hideAddProviderKey = booleanPreferencesKey("hide_home_add_provider")

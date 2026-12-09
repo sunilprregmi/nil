@@ -70,6 +70,10 @@ import np.com.sunilpr.nil.ui.provider.AddProviderScreen
 import np.com.sunilpr.nil.ui.samples.SamplesScreen
 import np.com.sunilpr.nil.ui.search.SearchScreen
 import np.com.sunilpr.nil.ui.settings.SettingsScreen
+import np.com.sunilpr.nil.ui.settings.SettingsSectionScreen
+import np.com.sunilpr.nil.ui.SwipeDownReach
+import np.com.sunilpr.nil.ui.reachableEnabled
+import np.com.sunilpr.nil.player.DeviceCapabilities
 import np.com.sunilpr.nil.ui.stream.StreamScreen
 import np.com.sunilpr.nil.ui.stream.streamName
 
@@ -121,6 +125,7 @@ fun MainNavigation(start: List<NavKey>) {
   var lastTab by remember { mutableStateOf<NavKey>(Home) }
   LaunchedEffect(top) { if (isTab && top != null) lastTab = top }
   val reveal by animateFloatAsState(if (isTab) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "bar")
+  val swipeReach = reachableEnabled() && !DeviceCapabilities.isOneUi && top !is Player && top !is SamplePlayer
   val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
   val incoming by Incoming.pending.collectAsState()
@@ -152,6 +157,7 @@ fun MainNavigation(start: List<NavKey>) {
 
   Column(Modifier.fillMaxSize()) {
   Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = navInset * reveal))) {
+  SwipeDownReach(enabled = swipeReach, resetKey = top) {
   NavDisplay(
     backStack = backStack,
     modifier = Modifier.background(bg),
@@ -226,9 +232,11 @@ fun MainNavigation(start: List<NavKey>) {
           )
           }
         }
-        entry<Settings>(metadata = TabEntry) { page { SettingsScreen(bottomBar = {}) } }
+        entry<Settings>(metadata = TabEntry) { page { SettingsScreen(bottomBar = {}, onOpen = { go(SettingsPage(it.name)) }) } }
+        entry<SettingsPage> { key -> page { SettingsSectionScreen(key.section, onBack = { backStack.removeLastOrNull() }) } }
       },
   )
+  }
   }
   if (reveal > 0f) {
     Box(

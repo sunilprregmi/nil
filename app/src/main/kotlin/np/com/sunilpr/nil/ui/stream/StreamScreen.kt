@@ -2,6 +2,8 @@
 
 package np.com.sunilpr.nil.ui.stream
 
+import np.com.sunilpr.nil.ui.reachableScroll
+import np.com.sunilpr.nil.ui.ReachableTopBar
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,12 +67,14 @@ fun StreamScreen(onPlay: (StreamRequest) -> Unit, bottomBar: @Composable () -> U
   var agentMenu by remember { mutableStateOf(false) }
   var showError by rememberSaveable { mutableStateOf(false) }
 
-  val valid = url.trim().let { it.startsWith("http://", true) || it.startsWith("https://", true) || it.startsWith("rtsp://", true) || it.startsWith("rtmp", true) }
+  val valid = url.trim().let { it.startsWith("http://", true) || it.startsWith("https://", true) || it.startsWith("rtsp://", true) || it.startsWith("rtmp", true) || it.startsWith("udp://", true) }
 
   val licenseOk = drm != DrmChoice.CLEARKEY || license.isBlank() || ClearKey.isUrl(license.trim()) || ClearKey.licenseJson(license) != null
 
+  val scroll = androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   Scaffold(
-    topBar = { TopAppBar(title = { Text("Stream") }) },
+    modifier = Modifier.reachableScroll(scroll),
+    topBar = { ReachableTopBar("Stream", scroll, large = false) },
     bottomBar = bottomBar,
   ) { padding ->
     Column(

@@ -29,12 +29,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.LogoType
 import np.com.sunilpr.nil.data.Provider
+import np.com.sunilpr.nil.data.ProxyType
 import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.data.UpdateWorker
 import np.com.sunilpr.nil.data.UserAgentMode
@@ -65,6 +67,11 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
   var customText by rememberSaveable { mutableStateOf("") }
   var agentMode by rememberSaveable { mutableStateOf(UserAgentMode.SOURCE) }
   var agentText by rememberSaveable { mutableStateOf("") }
+  var proxyType by rememberSaveable { mutableStateOf(ProxyType.NONE) }
+  var proxyHost by rememberSaveable { mutableStateOf("") }
+  var proxyPort by rememberSaveable { mutableStateOf("") }
+  var proxyUser by rememberSaveable { mutableStateOf("") }
+  var proxyPass by rememberSaveable { mutableStateOf("") }
 
   val context = LocalContext.current
 
@@ -93,6 +100,11 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
         updateMinutes = it.updateMinutes
         agentMode = it.userAgentMode
         agentText = it.userAgent.orEmpty()
+        proxyType = it.proxyType
+        proxyHost = it.proxyHost.orEmpty()
+        proxyPort = if (it.proxyPort > 0) it.proxyPort.toString() else ""
+        proxyUser = it.proxyUser.orEmpty()
+        proxyPass = it.proxyPass.orEmpty()
         if (it.updateMinutes > 0 && it.updateMinutes !in UPDATE_PRESETS.map { p -> p.first }) {
           customUpdate = true
           customText = it.updateMinutes.toString()
@@ -107,7 +119,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
   LaunchedEffect(state) { if (state == SaveState.Done) onBack() }
 
   val source = if (type == SourceType.URL) url.trim() else fileUri
-  val checked = validateProvider(name, type, url, fileUri, fileName)
+  val checked = validateProvider(name, type, url, fileUri, fileName, proxyType, proxyHost, proxyPort)
 
   val errors = if (source.isNotEmpty() && source == originalSource) checked.copy(source = null) else checked
 
@@ -148,6 +160,11 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
                     updateMinutes = updateMinutes,
                     userAgentMode = if (agentMode == UserAgentMode.CUSTOM && agentText.isBlank()) UserAgentMode.SOURCE else agentMode,
                     userAgent = agentText.trim().ifEmpty { null }.takeIf { agentMode == UserAgentMode.CUSTOM },
+                    proxyType = proxyType,
+                    proxyHost = proxyHost.trim().ifEmpty { null }.takeIf { proxyType != ProxyType.NONE },
+                    proxyPort = if (proxyType == ProxyType.NONE) 0 else proxyPort.toIntOrNull() ?: 0,
+                    proxyUser = proxyUser.trim().ifEmpty { null }.takeIf { proxyType != ProxyType.NONE },
+                    proxyPass = proxyPass.ifEmpty { null }.takeIf { proxyType != ProxyType.NONE && proxyUser.isNotBlank() },
                   )
                 )
               }
@@ -220,6 +237,60 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
               sourceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
             UserAgentPicker(agentMode, agentText, { agentMode = it }, { agentText = it })
+          }
+
+          SectionTitle("Proxy")
+          Text(
+            "Send this provider's playlist download and channel streams through a proxy. Other providers are not affected.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            ProxyType.entries.forEachIndexed { i, value ->
+              SegmentedButton(
+                selected = proxyType == value,
+                onClick = { proxyType = value },
+                shape = SegmentedButtonDefaults.itemShape(i, ProxyType.entries.size),
+              ) { Text(value.label, maxLines = 1) }
+            }
+          }
+          if (proxyType != ProxyType.NONE) {
+            val proxyError = errors.proxy.takeIf { submitted }
+            OutlinedTextField(
+              value = proxyHost,
+              onValueChange = { proxyHost = it.trim() },
+              label = { Text("Proxy address") },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+              isError = proxyError != null,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+              value = proxyPort,
+              onValueChange = { proxyPort = it.filter(Char::isDigit).take(5) },
+              label = { Text("Port") },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+              isError = proxyError != null,
+              supportingText = proxyError?.let { { Text(it) } },
+              modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+              value = proxyUser,
+              onValueChange = { proxyUser = it.replace("\n", "") },
+              label = { Text("Username (optional)") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+              value = proxyPass,
+              onValueChange = { proxyPass = it.replace("\n", "") },
+              label = { Text("Password (optional)") },
+              singleLine = true,
+              visualTransformation = PasswordVisualTransformation(),
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+              modifier = Modifier.fillMaxWidth(),
+            )
           }
 
           SectionTitle("Logo")

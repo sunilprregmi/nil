@@ -22,6 +22,11 @@ data class Provider(
     val updateMinutes: Int = 0,
     val userAgentMode: UserAgentMode = UserAgentMode.SOURCE,
     val userAgent: String? = null,
+    val proxyType: ProxyType = ProxyType.NONE,
+    val proxyHost: String? = null,
+    val proxyPort: Int = 0,
+    val proxyUser: String? = null,
+    val proxyPass: String? = null,
 )
 
 @Entity(

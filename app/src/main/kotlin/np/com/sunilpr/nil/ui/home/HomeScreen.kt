@@ -66,8 +66,10 @@ fun HomeScreen(
   Scaffold(
     modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
     topBar = {
-      LargeFlexibleTopAppBar(
-        title = { Text("Nil Player") },
+      np.com.sunilpr.nil.ui.ReachableTopBar(
+        title = "Nil Player",
+        scroll = scroll,
+        large = true,
         actions = {
           grid?.let { isGrid ->
             IconButton(onClick = { scope.launch { context.setHomeGrid(!isGrid) } }) {
@@ -78,7 +80,6 @@ fun HomeScreen(
             }
           }
         },
-        scrollBehavior = scroll,
       )
     },
     floatingActionButton = {

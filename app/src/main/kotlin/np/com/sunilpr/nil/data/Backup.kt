@@ -46,6 +46,11 @@ object Backup {
           .put("updateMinutes", p.updateMinutes)
           .put("userAgentMode", p.userAgentMode.name)
           .put("userAgent", p.userAgent ?: JSONObject.NULL)
+          .put("proxyType", p.proxyType.name)
+          .put("proxyHost", p.proxyHost ?: JSONObject.NULL)
+          .put("proxyPort", p.proxyPort)
+          .put("proxyUser", p.proxyUser ?: JSONObject.NULL)
+          .put("proxyPass", p.proxyPass ?: JSONObject.NULL)
           .put("isFavourite", p.isFavourite)
           .put("favourites", favourites),
       )
@@ -89,6 +94,11 @@ object Backup {
           updateMinutes = item.optInt("updateMinutes"),
           userAgentMode = UserAgentMode.entries.firstOrNull { it.name == item.optString("userAgentMode") } ?: UserAgentMode.SOURCE,
           userAgent = if (item.isNull("userAgent")) null else item.optString("userAgent").ifBlank { null },
+          proxyType = ProxyType.entries.firstOrNull { it.name == item.optString("proxyType") } ?: ProxyType.NONE,
+          proxyHost = if (item.isNull("proxyHost")) null else item.optString("proxyHost").ifBlank { null },
+          proxyPort = item.optInt("proxyPort"),
+          proxyUser = if (item.isNull("proxyUser")) null else item.optString("proxyUser").ifBlank { null },
+          proxyPass = if (item.isNull("proxyPass")) null else item.optString("proxyPass").ifBlank { null },
         )
         val id = repository.save(provider, PlaylistLoader.load(context, provider))
         val favourites = item.optJSONArray("favourites")

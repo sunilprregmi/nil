@@ -31,7 +31,7 @@ object Incoming {
 
   val pending = MutableStateFlow<IncomingLink?>(null)
 
-  private val streamSchemes = listOf("http://", "https://", "rtsp://", "rtmp://", "rtmps://")
+  private val streamSchemes = listOf("http://", "https://", "rtsp://", "rtmp://", "rtmps://", "udp://")
   private val link = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
 
   fun isStream(url: String) = streamSchemes.any { url.startsWith(it, ignoreCase = true) && url.length > it.length }

@@ -21,8 +21,8 @@ android {
     applicationId = "np.com.sunilpr.nil"
     minSdk = 31
     targetSdk = 37
-    versionCode = 247
-    versionName = "2.4.7"
+    versionCode = 248
+    versionName = "2.4.8"
   }
 
   signingConfigs {
@@ -86,6 +86,7 @@ dependencies {
   implementation(libs.media3.exoplayer.smoothstreaming)
   implementation(libs.media3.exoplayer.rtsp)
   implementation(libs.media3.datasource.rtmp)
+  implementation(libs.media3.datasource.okhttp)
   implementation(libs.media3.ui)
   implementation(libs.media3.ffmpeg.decoder)
   implementation(libs.coil.compose)

@@ -19,8 +19,12 @@ import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import java.util.UUID
 import np.com.sunilpr.nil.data.Channel
+import np.com.sunilpr.nil.data.Proxies
+import np.com.sunilpr.nil.data.ProxyConfig
 
 sealed interface Prepared {
   data class Ready(val source: MediaSource) : Prepared
@@ -73,7 +77,7 @@ object StreamFactory {
 
   fun guessMimeType(url: String): String? {
     val lower = url.lowercase()
-    if (lower.startsWith("rtsp://") || lower.startsWith("rtmp")) return null
+    if (lower.startsWith("rtsp://") || lower.startsWith("rtmp") || lower.startsWith("udp://")) return null
     return when {
       ".m3u8" in lower -> MimeTypes.APPLICATION_M3U8
       ".mpd" in lower || "format=mpd" in lower || "type=mpd" in lower || "/dash/" in lower -> MimeTypes.APPLICATION_MPD
@@ -84,9 +88,9 @@ object StreamFactory {
 
   fun isFormatUnknown(channel: Channel) =
     channel.drmType == null && guessMimeType(channel.streamUrl) == null &&
-      !channel.streamUrl.lowercase().let { it.startsWith("rtsp://") || it.startsWith("rtmp") }
+      !channel.streamUrl.lowercase().let { it.startsWith("rtsp://") || it.startsWith("rtmp") || it.startsWith("udp://") }
 
-  fun create(context: Context, channel: Channel, assumeMime: String? = null): Prepared {
+  fun create(context: Context, channel: Channel, assumeMime: String? = null, proxy: ProxyConfig? = null): Prepared {
     val userAgent = channel.headers.entries.firstOrNull { it.key.equals("user-agent", ignoreCase = true) }?.value
     val http = DefaultHttpDataSource.Factory()
       .setAllowCrossProtocolRedirects(true)
@@ -129,8 +133,25 @@ object StreamFactory {
       else -> return Prepared.Unsupported("This channel uses an unknown protection type.")
     }
 
-    val factory = DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultDataSource.Factory(context, http))
-    drmManager?.let { manager -> factory.setDrmSessionManagerProvider { manager } }
+    val proxied: OkHttpDataSource.Factory? = proxy?.let { config ->
+      val client = Proxies.apply(
+        okhttp3.OkHttpClient.Builder()
+          .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+          .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS),
+        config,
+      ).build()
+      OkHttpDataSource.Factory(client)
+        .setDefaultRequestProperties(channel.headers.filterKeys { !it.equals("user-agent", ignoreCase = true) })
+        .also { f -> userAgent?.let { f.setUserAgent(it) } }
+    }
+    val base: androidx.media3.datasource.DataSource.Factory = proxied ?: http
+    val factory = DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultDataSource.Factory(context, base))
+    val manager = drmManager
+    if (manager != null) {
+      factory.setDrmSessionManagerProvider { manager }
+    } else if (proxied != null) {
+      factory.setDrmSessionManagerProvider(DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(proxied) })
+    }
     return Prepared.Ready(factory.createMediaSource(item.build()))
   }
 

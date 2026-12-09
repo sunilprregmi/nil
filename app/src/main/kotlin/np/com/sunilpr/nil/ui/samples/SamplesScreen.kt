@@ -2,6 +2,8 @@
 
 package np.com.sunilpr.nil.ui.samples
 
+import np.com.sunilpr.nil.ui.reachableScroll
+import np.com.sunilpr.nil.ui.ReachableTopBar
 import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -98,8 +100,10 @@ fun SamplesScreen(onPlay: (Sample) -> Unit, bottomBar: @Composable () -> Unit) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   var open by rememberSaveable { mutableStateOf<String?>(null) }
 
+  val scroll = androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   Scaffold(
-    topBar = { TopAppBar(title = { Text("Samples") }) },
+    modifier = Modifier.reachableScroll(scroll),
+    topBar = { ReachableTopBar("Samples", scroll, large = false) },
     bottomBar = bottomBar,
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding)) {

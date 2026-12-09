@@ -1,5 +1,6 @@
 package np.com.sunilpr.nil
 
+import np.com.sunilpr.nil.data.ProxyType
 import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.ui.provider.validateProvider
 import org.junit.Assert.assertFalse
@@ -22,5 +23,17 @@ class ProviderValidationTest {
     assertTrue(file("tv.M3U8"))
     assertFalse(file("tv.txt"))
     assertFalse(validateProvider(" ", SourceType.URL, "https://e.com", "", "").isValid)
+  }
+
+  @Test fun checksProxy() {
+    fun proxy(type: ProxyType, host: String, port: String) =
+      validateProvider("A", SourceType.URL, "https://e.com", "", "", type, host, port).isValid
+    assertTrue(proxy(ProxyType.NONE, "", ""))
+    assertTrue(proxy(ProxyType.HTTP, "10.0.0.2", "8080"))
+    assertTrue(proxy(ProxyType.SOCKS, "proxy.example.com", "1080"))
+    assertFalse(proxy(ProxyType.HTTP, "", "8080"))
+    assertFalse(proxy(ProxyType.HTTP, "10.0.0.2", ""))
+    assertFalse(proxy(ProxyType.HTTP, "10.0.0.2", "70000"))
+    assertFalse(proxy(ProxyType.SOCKS, "bad host", "1080"))
   }
 }

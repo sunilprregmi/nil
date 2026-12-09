@@ -77,6 +77,7 @@ import np.com.sunilpr.nil.data.decoderMode
 import np.com.sunilpr.nil.data.orientationLock
 import np.com.sunilpr.nil.data.phoneDolbyDecoder
 import np.com.sunilpr.nil.data.playbackOptions
+import np.com.sunilpr.nil.data.proxyConfig
 import np.com.sunilpr.nil.data.setAmbientPlayback
 import np.com.sunilpr.nil.data.setDecoderMode
 import np.com.sunilpr.nil.data.setOrientationLock
@@ -91,7 +92,7 @@ import np.com.sunilpr.nil.player.ResumeStore
 private val mainHandler = Handler(Looper.getMainLooper())
 private var pendingOrientationReset: Runnable? = null
 
-private class Loaded(val channel: Channel?)
+private class Loaded(val channel: Channel?, val proxy: np.com.sunilpr.nil.data.ProxyConfig?)
 
 private class Setup(val tunneling: Boolean, val phoneDolby: Boolean, val aspect: AspectMode, val orientation: OrientationLock, val decoder: DecoderMode, val buffer: BufferSize, val ambient: Boolean, val boost: Boolean, val background: Boolean, val options: PlaybackOptions)
 
@@ -107,13 +108,18 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
     value = Setup(app.tunneledPlayback().first(), app.phoneDolbyDecoder().first(), app.aspectMode().first(), app.orientationLock().first(), app.decoderMode().first(), app.bufferSize().first(), app.ambientPlayback().first(), app.volumeBoost().first(), app.backgroundAudio().first(), app.playbackOptions().first())
   }
 
-  val loaded by produceState<Loaded?>(null, currentId) { value = Loaded(sample ?: repository.getChannel(currentId)) }
+  val loaded by produceState<Loaded?>(null, currentId) {
+    val found = sample ?: repository.getChannel(currentId)
+    val proxy = if (found != null && found.providerId > 0) repository.getProvider(found.providerId)?.proxyConfig() else null
+    value = Loaded(found, proxy)
+  }
   val accent by produceState<np.com.sunilpr.nil.data.AccentScheme?>(null) { value = context.accentScheme().first() }
   val ready = if (accent == null) null else setup
 
   MaterialExpressiveTheme(colorScheme = remember(accent) { np.com.sunilpr.nil.ui.theme.colorSchemeFor(context, accent ?: np.com.sunilpr.nil.data.AccentScheme.MATERIAL_YOU, true) }, motionScheme = MotionScheme.expressive()) {
    CompositionLocalProvider(LocalContentColor provides Color.White) {
     val channel = loaded?.channel
+    val proxy = loaded?.proxy
     when {
       ready == null || loaded == null -> Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) { ContainedLoadingIndicator() }
       channel == null -> Box(Modifier.fillMaxSize().background(Color.Black).padding(32.dp), Alignment.Center) {
@@ -145,6 +151,7 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
         ready.boost,
         ready.background,
         ready.options,
+        proxy,
         sample != null,
         onSelect = { currentId = it },
         onStep = { forward ->
@@ -179,6 +186,7 @@ private fun PlayerContent(
   boostOn: Boolean,
   backgroundOn: Boolean,
   options: PlaybackOptions,
+  proxy: np.com.sunilpr.nil.data.ProxyConfig?,
   isSample: Boolean,
   onSelect: (Long) -> Unit,
   onStep: (forward: Boolean) -> Unit,
@@ -196,8 +204,8 @@ private fun PlayerContent(
   val providerName by produceState("", channel.providerId) {
     value = (context.applicationContext as NilApp).repository.getProvider(channel.providerId)?.name.orEmpty()
   }
-  val engine = remember(decoder) {
-    Media3Engine(context, tunneling, phoneDolby, aspectMode, decoder, buffer, options.skipSilence, options.frameRateCheck, options.rememberAudio)
+  val engine = remember(decoder, proxy) {
+    Media3Engine(context, tunneling, phoneDolby, aspectMode, decoder, buffer, options.skipSilence, options.frameRateCheck, options.rememberAudio, proxy)
   }
   SideEffect { engine.autoRetrySeconds = options.autoRetrySeconds }
   val buffering = engine.buffering
@@ -218,6 +226,7 @@ private fun PlayerContent(
   var hud by remember { mutableStateOf<Hud?>(null) }
   var hudJob by remember { mutableStateOf<Job?>(null) }
   var scrub by remember { mutableStateOf<Long?>(null) }
+  var holding by remember { mutableStateOf(false) }
   var inPip by remember { mutableStateOf(activity?.isInPictureInPictureMode == true) }
   val hasPip = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
   val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -452,10 +461,16 @@ private fun PlayerContent(
     engine.notice?.let { showHud(Hud(HudKind.MESSAGE, text = it)); engine.consumeNotice() }
   }
   val skipMs = options.skipSeconds * 1000L
+  var seekTotal by remember { mutableLongStateOf(0L) }
+  var seekAt by remember { mutableLongStateOf(0L) }
   fun skip(deltaMs: Long) {
     if (!engine.seekable) return
+    val now = android.os.SystemClock.uptimeMillis()
+    seekTotal = if (now - seekAt < 1000L && (seekTotal > 0L) == (deltaMs > 0L)) seekTotal + deltaMs else deltaMs
+    seekAt = now
     engine.seekTo(engine.position + deltaMs)
-    showHud(Hud(HudKind.MESSAGE, text = if (deltaMs > 0) "+${options.skipSeconds} s" else "-${options.skipSeconds} s"))
+    val seconds = abs(seekTotal) / 1000L
+    showHud(Hud(HudKind.MESSAGE, text = if (seekTotal > 0L) "+$seconds s" else "-$seconds s"))
   }
   fun setAspect(mode: AspectMode) {
     aspectMode = mode
@@ -491,14 +506,50 @@ private fun PlayerContent(
       Box(
         Modifier
           .fillMaxSize()
-          .pointerInput(engine, locked) {
+          .pointerInput(engine, locked, options.doubleTapSeek, options.holdSpeed, skipMs) {
+            var lastSeekAt = 0L
+            var lastZone = 0
+            var previousSpeed = 1f
+            fun zoneOf(x: Float) = when {
+              x < size.width / 3f -> -1
+              x > size.width * 2 / 3f -> 1
+              else -> 0
+            }
             detectTapGestures(
-              onTap = { if (showMore) showMore = false else if (showChannels) showChannels = false else if (showTracks) showTracks = false else controlsVisible = !controlsVisible },
-              onDoubleTap = if (locked) null else { at ->
+              onPress = {
+                tryAwaitRelease()
+                if (holding) {
+                  holding = false
+                  engine.changeSpeed(previousSpeed)
+                }
+              },
+              onLongPress = if (locked || !options.holdSpeed) null else { _ ->
+                previousSpeed = engine.speed
+                holding = true
+                engine.changeSpeed(2f)
+              },
+              onTap = { at ->
+                val zone = zoneOf(at.x)
+                val now = android.os.SystemClock.uptimeMillis()
                 when {
-                  at.x < size.width / 3f -> skip(-skipMs)
-                  at.x > size.width * 2 / 3f -> skip(skipMs)
-                  else -> togglePlay()
+                  showMore -> showMore = false
+                  showChannels -> showChannels = false
+                  showTracks -> showTracks = false
+                  !locked && options.doubleTapSeek && zone != 0 && zone == lastZone && now - lastSeekAt < 1000L -> {
+                    lastSeekAt = now
+                    skip(if (zone < 0) -skipMs else skipMs)
+                  }
+                  else -> controlsVisible = !controlsVisible
+                }
+              },
+              onDoubleTap = if (locked || !options.doubleTapSeek) null else { at ->
+                val zone = zoneOf(at.x)
+                if (zone == 0) {
+                  togglePlay()
+                } else {
+                  lastZone = zone
+                  lastSeekAt = android.os.SystemClock.uptimeMillis()
+                  skip(if (zone < 0) -skipMs else skipMs)
                 }
               },
             )
@@ -650,6 +701,7 @@ private fun PlayerContent(
         }
       }
       hud?.let { PlayerHud(it) }
+      if (holding) HoldBadge(Modifier.align(Alignment.TopCenter))
       if (showStats) {
         StatsOverlay(engine.stats, Modifier.align(Alignment.TopStart).playerInsets().padding(start = 12.dp + cornerInset, top = 26.dp + cornerInset))
       }
@@ -713,6 +765,24 @@ private fun PlayerContent(
       }
     } else {
       errorOverlay()
+    }
+  }
+}
+
+@Composable
+private fun HoldBadge(modifier: Modifier) {
+  Surface(
+    shape = MaterialTheme.shapes.extraLarge,
+    color = MaterialTheme.colorScheme.secondaryContainer,
+    modifier = modifier.playerInsets().padding(top = 56.dp),
+  ) {
+    Row(
+      Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(20.dp))
+      Text("2× speed", style = MaterialTheme.typography.titleMediumEmphasized)
     }
   }
 }

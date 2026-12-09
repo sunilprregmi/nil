@@ -28,7 +28,8 @@ object PlaylistLoader {
     } else {
       val agent = provider.userAgent?.trim()?.takeIf { provider.userAgentMode == UserAgentMode.CUSTOM && it.isNotEmpty() } ?: DEFAULT_AGENT
       val request = Request.Builder().url(provider.source).header("User-Agent", agent).build()
-      client.newCall(request).execute().use { response ->
+      val http = provider.proxyConfig()?.let { Proxies.apply(client.newBuilder(), it).build() } ?: client
+      http.newCall(request).execute().use { response ->
         if (!response.isSuccessful) throw ImportException("Server returned error ${response.code}")
         parse(response.body.charStream())
       }

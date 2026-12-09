@@ -13,6 +13,7 @@ object Credits {
 
   val all: List<Credit> = listOf(
     Credit("Media3 (ExoPlayer, HLS, DASH, SmoothStreaming, RTSP, UI)", "1.9.0", "Apache-2.0", "https://github.com/androidx/media", "Plays video and audio and reads streaming formats"),
+    Credit("Media3 OkHttp data source", "1.9.0", "Apache-2.0", "https://github.com/androidx/media", "Plays streams through a provider proxy"),
     Credit("Media3 RTMP data source", "1.9.0", "Apache-2.0", "https://github.com/androidx/media", "Opens rtmp:// streams"),
     Credit("rtmp-client by Ant Media (comes with the RTMP data source)", null, "Apache-2.0, wraps librtmp (LGPL-2.1+)", "https://github.com/ant-media/Librtmp-Client-for-Android", "Native RTMP connection"),
     Credit("Jellyfin Media3 FFmpeg decoder", "1.9.0+1", "GPL-3.0", "https://github.com/jellyfin/jellyfin-androidx-media", "Software decoding of AC-3, E-AC-3, DTS and TrueHD audio"),

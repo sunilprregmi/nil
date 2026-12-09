@@ -15,7 +15,7 @@ data class ParsedChannel(
 
 object M3uParser {
   private val attribute = Regex("""([A-Za-z0-9_-]+)="([^"]*)"""")
-  private val schemes = listOf("http://", "https://", "rtsp://", "rtmp://", "rtmps://")
+  private val schemes = listOf("http://", "https://", "rtsp://", "rtmp://", "rtmps://", "udp://")
 
   private class Entry {
     var hasInfo = false

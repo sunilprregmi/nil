@@ -2,6 +2,8 @@
 
 package np.com.sunilpr.nil.ui.search
 
+import np.com.sunilpr.nil.ui.reachableScroll
+import np.com.sunilpr.nil.ui.ReachableTopBar
 import android.app.Application
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -34,8 +36,10 @@ fun SearchScreen(onPlay: (Long) -> Unit, bottomBar: @Composable () -> Unit) {
 
   LaunchedEffect(query) { state.scrollToItem(0) }
 
+  val scroll = androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   Scaffold(
-    topBar = { TopAppBar(title = { Text("Search") }) },
+    modifier = Modifier.reachableScroll(scroll),
+    topBar = { ReachableTopBar("Search", scroll, large = false) },
     bottomBar = bottomBar,
   ) { padding ->
     Column(Modifier.fillMaxSize().padding(padding)) {

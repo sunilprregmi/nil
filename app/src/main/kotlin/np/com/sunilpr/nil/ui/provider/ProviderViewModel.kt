@@ -43,7 +43,9 @@ class ProviderViewModel(application: Application) : AndroidViewModel(application
         val old = if (provider.id == 0L) null else repository.getProvider(provider.id)
         val provider = if (old != null) provider.copy(isFavourite = old.isFavourite) else provider
         val id = if (old != null && old.source == provider.source && old.sourceType == provider.sourceType &&
-          old.userAgentMode == provider.userAgentMode && old.userAgent == provider.userAgent) {
+          old.userAgentMode == provider.userAgentMode && old.userAgent == provider.userAgent &&
+          old.proxyType == provider.proxyType && old.proxyHost == provider.proxyHost && old.proxyPort == provider.proxyPort &&
+          old.proxyUser == provider.proxyUser && old.proxyPass == provider.proxyPass) {
           repository.updateProvider(provider)
           provider.id
         } else {
