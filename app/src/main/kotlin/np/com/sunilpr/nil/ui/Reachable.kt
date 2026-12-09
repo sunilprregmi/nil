@@ -121,7 +121,7 @@ fun Modifier.reachHandle(scroll: TopAppBarScrollBehavior): Modifier {
     }
   }
   return if (tall || drag != null) {
-    this.draggable(state, Orientation.Vertical, onDragStopped = { if (!tall) drag?.settle?.invoke() })
+    this.draggable(state, Orientation.Vertical, onDragStopped = { if (!tall) drag?.let { it.settle() } })
   } else this
 }
 

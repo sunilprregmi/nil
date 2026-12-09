@@ -75,13 +75,19 @@ fun QrExportDialog(onDismiss: () -> Unit) {
   var failed by remember { mutableStateOf(false) }
   var page by rememberSaveable { mutableIntStateOf(0) }
   var playing by rememberSaveable { mutableStateOf(true) }
+  var withFavourites by rememberSaveable { mutableStateOf(true) }
 
-  LaunchedEffect(Unit) {
+  LaunchedEffect(withFavourites) {
+    codes = null
+    failed = false
+    page = 0
     try {
       codes = withContext(Dispatchers.Default) {
-        val (json, count) = Backup.build((context as NilApp).repository)
-        if (count == 0) emptyList() else QrCodec.encode(json.toString()).map(::qrBitmap)
+        val (json, count) = Backup.build((context as NilApp).repository, withFavourites)
+        if (count == 0) emptyList() else QrCodec.encode(json).map(::qrBitmap)
       }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+      throw e
     } catch (_: Exception) { failed = true }
   }
   val total = codes?.size ?: 0
@@ -134,8 +140,12 @@ fun QrExportDialog(onDismiss: () -> Unit) {
                 textAlign = TextAlign.Center,
               )
             }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+              Text("Include favourites", style = MaterialTheme.typography.bodyLarge)
+              Switch(checked = withFavourites, onCheckedChange = { withFavourites = it })
+            }
             Text(
-              "Includes playlist links, logos, update times, user agents and favourites. Playlist files from this phone are not included.",
+              "Includes playlist links, logos, update times and user agents. Playlist files from this phone are not included. Turn favourites off for fewer codes.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               textAlign = TextAlign.Center,

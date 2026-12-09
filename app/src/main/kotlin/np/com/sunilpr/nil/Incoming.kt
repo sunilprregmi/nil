@@ -94,6 +94,8 @@ object Incoming {
       try {
         val request = okhttp3.Request.Builder().url("$scheme://$rest").header("Range", "bytes=0-0").build()
         probe.newCall(request).execute().use { return@withContext it.request.url.toString() }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
       } catch (_: Exception) {
       }
     }
@@ -119,6 +121,8 @@ object Incoming {
       }
       val title = shown.removeSuffix(".m3u8").removeSuffix(".M3U8").removeSuffix(".m3u").removeSuffix(".M3U").ifBlank { "Playlist" }
       IncomingLink.Add(name = title, file = Uri.fromFile(target).toString(), fileName = clean)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+      throw e
     } catch (_: Exception) {
       IncomingLink.Problem("Couldn't read the file")
     }
