@@ -5,6 +5,20 @@ package np.com.sunilpr.nil
 import android.widget.Toast
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -15,6 +29,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -31,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -102,7 +116,12 @@ fun MainNavigation(start: List<NavKey>) {
       if (key != Home) backStack.add(key)
     }
   }
-  val bar: @Composable (NavKey) -> Unit = { BottomBar(it, tab) }
+  val top = backStack.lastOrNull()
+  val isTab = top == Home || top == Search || top == Samples || top == SingleStream || top == Settings
+  var lastTab by remember { mutableStateOf<NavKey>(Home) }
+  LaunchedEffect(top) { if (isTab && top != null) lastTab = top }
+  val reveal by animateFloatAsState(if (isTab) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "bar")
+  val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
   val incoming by Incoming.pending.collectAsState()
   LaunchedEffect(incoming) {
@@ -131,6 +150,8 @@ fun MainNavigation(start: List<NavKey>) {
     }
   }
 
+  Column(Modifier.fillMaxSize()) {
+  Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = navInset * reveal))) {
   NavDisplay(
     backStack = backStack,
     modifier = Modifier.background(bg),
@@ -160,7 +181,7 @@ fun MainNavigation(start: List<NavKey>) {
               go(Channels(it))
             },
             onEdit = { go(EditProvider(it)) },
-            bottomBar = { bar(Home) },
+            bottomBar = {},
           )
           }
         }
@@ -179,12 +200,12 @@ fun MainNavigation(start: List<NavKey>) {
           }
         }
         entry<Player> { key -> page { PlayerScreen(key.channelId, onBack = { backStack.removeLastOrNull() }) } }
-        entry<Search>(metadata = TabEntry) { page { SearchScreen(onPlay = { go(Player(it)) }, bottomBar = { bar(Search) }) } }
+        entry<Search>(metadata = TabEntry) { page { SearchScreen(onPlay = { go(Player(it)) }, bottomBar = {}) } }
         entry<Samples>(metadata = TabEntry) {
           page {
           SamplesScreen(
             onPlay = { go(SamplePlayer(it.name, it.url, it.drmType, it.drmLicense)) },
-            bottomBar = { bar(Samples) },
+            bottomBar = {},
           )
           }
         }
@@ -192,7 +213,7 @@ fun MainNavigation(start: List<NavKey>) {
           page {
           StreamScreen(
             onPlay = { go(SamplePlayer(streamName(it.url), it.url, it.drmType, it.drmLicense, it.headers)) },
-            bottomBar = { bar(SingleStream) },
+            bottomBar = {},
           )
           }
         }
@@ -205,9 +226,24 @@ fun MainNavigation(start: List<NavKey>) {
           )
           }
         }
-        entry<Settings>(metadata = TabEntry) { page { SettingsScreen(bottomBar = { bar(Settings) }) } }
+        entry<Settings>(metadata = TabEntry) { page { SettingsScreen(bottomBar = {}) } }
       },
   )
+  }
+  if (reveal > 0f) {
+    Box(
+      Modifier
+        .fillMaxWidth()
+        .layout { measurable, constraints ->
+          val placeable = measurable.measure(constraints)
+          val height = (placeable.height * reveal).roundToInt()
+          layout(placeable.width, height) { placeable.place(0, height - placeable.height) }
+        }
+        .clipToBounds()
+        .graphicsLayer { alpha = reveal },
+    ) { BottomBar(lastTab, tab) }
+  }
+  }
 }
 
 private fun isTabSwitch(from: List<NavEntry<NavKey>>, to: List<NavEntry<NavKey>>): Boolean =
