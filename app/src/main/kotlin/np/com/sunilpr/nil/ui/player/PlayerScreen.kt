@@ -205,7 +205,7 @@ private fun PlayerContent(
     value = (context.applicationContext as NilApp).repository.getProvider(channel.providerId)?.name.orEmpty()
   }
   val engine = remember(decoder, proxy) {
-    Media3Engine(context, tunneling, phoneDolby, aspectMode, decoder, buffer, options.skipSilence, options.frameRateCheck, options.rememberAudio, proxy)
+    Media3Engine(context, tunneling, phoneDolby, aspectMode, decoder, buffer, options.skipSilence, options.frameRateCheck, options.rememberAudio, proxy, options.dv7AsHdr10)
   }
   SideEffect { engine.autoRetrySeconds = options.autoRetrySeconds }
   val buffering = engine.buffering

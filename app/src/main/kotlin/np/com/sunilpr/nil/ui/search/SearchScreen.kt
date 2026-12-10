@@ -208,6 +208,7 @@ fun SearchScreen(onPlay: (Long) -> Unit, bottomBar: @Composable () -> Unit) {
                   channel.streamUrl,
                   channel.group,
                   !grid,
+                  channelId = channel.id,
                 )
               }
             }

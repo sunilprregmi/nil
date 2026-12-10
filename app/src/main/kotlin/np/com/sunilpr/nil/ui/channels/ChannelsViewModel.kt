@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.data.Channel
+import np.com.sunilpr.nil.data.AdultFilter
 import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.PlaylistLoader
 import np.com.sunilpr.nil.data.Provider
@@ -35,7 +36,7 @@ import np.com.sunilpr.nil.data.mergeDuplicates
 import np.com.sunilpr.nil.data.playbackOptions
 import np.com.sunilpr.nil.data.restrictedGroups
 
-private data class Params(val filters: Filters, val merged: Boolean, val hide: Set<String>, val noUrl: Boolean, val byGroup: Boolean)
+private data class Params(val filters: Filters, val merged: Boolean, val hide: Set<String>, val noUrl: Boolean, val showAdult: Boolean, val byGroup: Boolean)
 
 sealed interface ChannelRow {
   val key: String
@@ -56,10 +57,10 @@ class ChannelsViewModel(application: Application, private val providerId: Long) 
   val filters = _filters.asStateFlow()
   private val merge = application.mergeDuplicates()
   private val restricted = application.restrictedGroups()
-  private val hideNoUrl = application.listOptions().map { it.hideNoUrl }.distinctUntilChanged()
+  private val hideNoUrl = application.listOptions().map { it.hideNoUrl to it.showAdult }.distinctUntilChanged()
   private val sortByGroup = application.channelSortByGroup()
-  val rows: Flow<PagingData<ChannelRow>> = combine(_filters, merge, restricted, hideNoUrl, sortByGroup) { filters, merged, hide, noUrl, byGroup ->
-    Params(filters, merged, hide, noUrl, byGroup)
+  val rows: Flow<PagingData<ChannelRow>> = combine(_filters, merge, restricted, hideNoUrl, sortByGroup) { filters, merged, hide, flags, byGroup ->
+    Params(filters, merged, hide, flags.first, flags.second, byGroup)
   }
     .distinctUntilChanged()
     .flatMapLatest { q ->
@@ -69,8 +70,8 @@ class ChannelsViewModel(application: Application, private val providerId: Long) 
       else repository.channelPages(providerId, f.group, f.search.trim(), f.favouritesOnly, q.merged, sorted)
       val headers = sorted && f.group == null
       pages.map { data ->
-        val visible = if (q.hide.isEmpty() && !q.noUrl) data
-        else data.filter { c -> (!q.noUrl || c.streamUrl.isNotBlank()) && ParentalLock.key(providerId, c.group) !in q.hide }
+        val visible = if (q.hide.isEmpty() && !q.noUrl && q.showAdult) data
+        else data.filter { c -> (!q.noUrl || c.streamUrl.isNotBlank()) && (q.showAdult || !AdultFilter.isAdult(c.group, c.name)) && ParentalLock.key(providerId, c.group) !in q.hide }
         val items = visible.map<Channel, ChannelRow> { ChannelRow.Item(it) }
         if (headers) {
           items.insertSeparators<ChannelRow, ChannelRow> { before, after ->
@@ -87,8 +88,8 @@ class ChannelsViewModel(application: Application, private val providerId: Long) 
     if (merged) groups.filterNot { it.equals("All", ignoreCase = true) } else groups
   }
 
-  val groups = combine(allGroups, application.hiddenGroups()) { groups, hidden ->
-    groups.filterNot { ParentalLock.key(providerId, it) in hidden }
+  val groups = combine(allGroups, application.hiddenGroups(), application.listOptions().map { it.showAdult }.distinctUntilChanged()) { groups, hidden, showAdult ->
+    groups.filterNot { ParentalLock.key(providerId, it) in hidden || (!showAdult && AdultFilter.isAdultText(it)) }
   }
 
   val lockState = application.lockState()

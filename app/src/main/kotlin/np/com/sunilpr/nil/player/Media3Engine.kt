@@ -41,8 +41,9 @@ class Media3Engine(
   frameRateCheck: Boolean = false,
   private val rememberAudio: Boolean = true,
   private val proxy: np.com.sunilpr.nil.data.ProxyConfig? = null,
+  dv7AsHdr10: Boolean = false,
 ) : PlaybackEngine() {
-  private val player: ExoPlayer = StreamFactory.createPlayer(context, preferPhoneAudio, decoder, buffer)
+  private val player: ExoPlayer = StreamFactory.createPlayer(context, preferPhoneAudio, decoder, buffer, dv7AsHdr10)
   private var channel: Channel? = null
 
   private val guesses = listOf(MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD)

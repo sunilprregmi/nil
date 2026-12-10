@@ -329,6 +329,7 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
                   group = null,
                   swipe = !grid,
                   compact = !grid,
+                  channelId = channel.id,
                 )
               }
               null -> Unit
@@ -347,7 +348,7 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           enter = fadeIn() + scaleIn(),
           exit = fadeOut() + scaleOut(),
         ) {
-          SmallFloatingActionButton(onClick = { scope.launch { gridState.animateScrollToItem(0) } }) {
+          FloatingActionButton(onClick = { scope.launch { gridState.animateScrollToItem(0) } }) {
             Icon(painterResource(R.drawable.ic_arrow_up), "Scroll to top")
           }
         }

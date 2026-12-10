@@ -13,6 +13,10 @@ object ResumeStore {
     edit.apply()
   }
 
+  fun clearAll(context: Context) {
+    prefs(context).edit().clear().apply()
+  }
+
   fun remove(context: Context, url: String) {
     prefs(context).edit().remove(url).apply()
   }

@@ -45,11 +45,12 @@ import np.com.sunilpr.nil.ui.batteryUnrestricted
 import np.com.sunilpr.nil.ui.notificationsAllowed
 import np.com.sunilpr.nil.ui.rememberBackupFileExporter
 import np.com.sunilpr.nil.ui.rememberBackupFileImporter
+import np.com.sunilpr.nil.ui.rememberBackupSharer
 import np.com.sunilpr.nil.ui.requestBatteryUnrestricted
 import np.com.sunilpr.nil.ui.ReachableTopBar
 import np.com.sunilpr.nil.ui.theme.colorSchemeFor
 
-private enum class LockStep { NEW, CHECK_CHANGE, CHECK_REMOVE, REMOVE }
+private enum class LockStep { NEW, CHECK_CHANGE, CHECK_REMOVE, REMOVE, CHECK_ADULT, CHECK_ERASE }
 
 enum class SettingsSection(val title: String, val summary: String, @param:DrawableRes val icon: Int) {
   APPEARANCE("Look and feel", "Theme, home, screen", R.drawable.ic_brightness),
@@ -57,7 +58,7 @@ enum class SettingsSection(val title: String, val summary: String, @param:Drawab
   GESTURES("Controls", "Taps and swipes", R.drawable.ic_forward),
   PLAYLISTS("Playlists", "Channels and cache", R.drawable.ic_list),
   ADVANCED("Decoder", "Decoder and render", R.drawable.ic_decoder),
-  PARENTAL("Privacy and security", "Parental lock and PIN", R.drawable.ic_lock),
+  PARENTAL("Privacy and security", "Adult content, history, erase data, lock", R.drawable.ic_lock),
   BACKUP("Backup", "Export and import", R.drawable.ic_paste),
   UPDATES("Background updates", "Notifications, battery", R.drawable.ic_refresh),
   ABOUT("About", "Version and policies", R.drawable.ic_info),
@@ -119,6 +120,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
   val lists by remember { context.listOptions() }.collectAsStateWithLifecycle(ListOptions())
   val exportBackup = rememberBackupFileExporter()
   val importBackup = rememberBackupFileImporter()
+  val shareBackup = rememberBackupSharer()
   val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
   val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
   val immersive by remember { context.immersiveMode() }.collectAsStateWithLifecycle(false)
@@ -127,6 +129,8 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
   val lock by remember { context.lockState() }.collectAsStateWithLifecycle(LockState())
   val lockOpen by ParentalLock.unlocked.collectAsStateWithLifecycle()
   var lockStep by rememberSaveable { mutableStateOf<LockStep?>(null) }
+  var confirmHistory by rememberSaveable { mutableStateOf(false) }
+  var confirmErase by rememberSaveable { mutableStateOf(false) }
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
   var recheck by remember { mutableIntStateOf(0) }
@@ -242,6 +246,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
           Group("Channels") {
             SwitchRow(R.drawable.ic_merge, "Merge duplicates", "Show each channel once", merge) { scope.launch { context.setMergeDuplicates(it) } }
             SwitchRow(R.drawable.ic_hide, "Hide blank channels", "Skip empty entries", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
+            SwitchRow(R.drawable.ic_copy, "Extended channel menu", "Copy name, URL and headers", lists.extendedMenu) { scope.launch { context.setFlag(Flag.EXTENDED_MENU, it) } }
           }
           Group("Cache") {
             SwitchRow(R.drawable.ic_cache, "Playlist cache", "Skip reloading", lists.playlistCache) { scope.launch { context.setFlag(Flag.PLAYLIST_CACHE, it) } }
@@ -252,23 +257,54 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
 
         SettingsSection.ADVANCED -> Group(null) {
           DialogRow(R.drawable.ic_decoder, "Select decoder", DecoderMode.entries, decoder, { it.label }) { scope.launch { context.setDecoderMode(it) } }
-          if (DeviceCapabilities.supportsTunneling) {
-            SwitchRow(R.drawable.ic_tunnel, "Tunneling", "Smoother HDR and sync", tunneling) { scope.launch { context.setTunneledPlayback(it) } }
-          }
-          SwitchRow(R.drawable.ic_framerate, "Frame rate match", "Match screen to video", playback.frameRateCheck) { scope.launch { context.setFlag(Flag.FRAME_RATE_CHECK, it) } }
+          val canTunnel = DeviceCapabilities.supportsTunneling
+          SwitchRow(
+            R.drawable.ic_tunnel, "Tunnel playback",
+            if (canTunnel) "Smoother HDR and sync" else "Not supported on this device",
+            tunneling && canTunnel,
+          ) { if (canTunnel) scope.launch { context.setTunneledPlayback(it) } }
+          SwitchRow(R.drawable.ic_contrast, "Dolby Vision profile 7", "Play dual-layer files as HDR10", playback.dv7AsHdr10) { scope.launch { context.setFlag(Flag.DV7_AS_HDR10, it) } }
+          SwitchRow(R.drawable.ic_framerate, "Frame rate check", "Match screen to video", playback.frameRateCheck) { scope.launch { context.setFlag(Flag.FRAME_RATE_CHECK, it) } }
           if (DeviceCapabilities.dolbyAudioFormats.isNotEmpty()) {
             SwitchRow(R.drawable.ic_speaker, "Phone Dolby decoder", "For Dolby Atmos", phoneDolby) { scope.launch { context.setPhoneDolbyDecoder(it) } }
           }
         }
 
-        SettingsSection.PARENTAL -> Group(null) {
-          if (!lock.pinSet) {
-            ActionRow(R.drawable.ic_pin, "Set a PIN", "Lock groups from a playlist") { lockStep = LockStep.NEW }
-          } else {
-            ActionRow(R.drawable.ic_edit, "Change PIN", null) { lockStep = LockStep.CHECK_CHANGE }
-            ActionRow(R.drawable.ic_delete, "Remove PIN", "Unlock all groups") { lockStep = LockStep.CHECK_REMOVE }
-            if (lockOpen) {
-              ActionRow(R.drawable.ic_lock, "Lock now", "Hide locked groups") { ParentalLock.lockNow() }
+        SettingsSection.PARENTAL -> {
+          Group("Content") {
+            SwitchRow(
+              R.drawable.ic_visibility_off, "Show adult channels",
+              if (lists.showAdult) "Adult channels and groups are shown" else "Hidden from lists and search",
+              lists.showAdult,
+            ) { on ->
+              when {
+                !on -> scope.launch { context.setFlag(Flag.SHOW_ADULT, false) }
+                lock.pinSet && !lockOpen -> lockStep = LockStep.CHECK_ADULT
+                else -> scope.launch { context.setFlag(Flag.SHOW_ADULT, true) }
+              }
+            }
+          }
+          Group("Data") {
+            ActionRow(R.drawable.ic_history, "Clear history", "Recently played, searches, resume points") { confirmHistory = true }
+            ActionRow(R.drawable.ic_cache, "Clear app cache", "Images and temporary files") {
+              scope.launch {
+                val freed = clearAppCache(context)
+                Toast.makeText(context, "Cache cleared (${formatBytes(freed)})", Toast.LENGTH_SHORT).show()
+              }
+            }
+            ActionRow(R.drawable.ic_delete, "Erase all data", "Playlists, favourites, settings and PIN") {
+              if (lock.pinSet && !lockOpen) lockStep = LockStep.CHECK_ERASE else confirmErase = true
+            }
+          }
+          Group("Parental lock") {
+            if (!lock.pinSet) {
+              ActionRow(R.drawable.ic_pin, "Set a PIN", "Lock groups from a playlist") { lockStep = LockStep.NEW }
+            } else {
+              ActionRow(R.drawable.ic_edit, "Change PIN", null) { lockStep = LockStep.CHECK_CHANGE }
+              ActionRow(R.drawable.ic_delete, "Remove PIN", "Unlock all groups") { lockStep = LockStep.CHECK_REMOVE }
+              if (lockOpen) {
+                ActionRow(R.drawable.ic_lock, "Lock now", "Hide locked groups") { ParentalLock.lockNow() }
+              }
             }
           }
         }
@@ -277,6 +313,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
           ActionRow(R.drawable.ic_export, "Export providers", "Save to a file") {
             exportBackup()
           }
+          ActionRow(R.drawable.ic_share, "Share backup", "Send to any app") { shareBackup() }
           ActionRow(R.drawable.ic_import, "Import providers", "Load from a file") { importBackup() }
         }
 
@@ -334,7 +371,65 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
       onSuccess = { lockStep = LockStep.REMOVE },
     )
     LockStep.REMOVE -> ConfirmRemovePinDialog(onDismiss = { lockStep = null })
+    LockStep.CHECK_ADULT -> PinDialog(
+      title = "Show adult channels",
+      message = "Enter your PIN to show adult channels.",
+      confirmLabel = "Show",
+      onDismiss = { if (lockStep == LockStep.CHECK_ADULT) lockStep = null },
+      onSubmit = { context.verifyPin(it) },
+      onSuccess = {
+        lockStep = null
+        scope.launch { context.setFlag(Flag.SHOW_ADULT, true) }
+      },
+    )
+    LockStep.CHECK_ERASE -> PinDialog(
+      title = "Erase all data",
+      message = "Enter your PIN to continue.",
+      confirmLabel = "Next",
+      onDismiss = { if (lockStep == LockStep.CHECK_ERASE) lockStep = null },
+      onSubmit = { context.verifyPin(it) },
+      onSuccess = {
+        lockStep = null
+        confirmErase = true
+      },
+    )
     null -> Unit
+  }
+  if (confirmErase) {
+    AlertDialog(
+      onDismissRequest = { confirmErase = false },
+      title = { Text("Erase all data?") },
+      text = { Text("This permanently deletes all providers, channels, favourites, history, settings and your PIN, then closes the app. Export a backup first if you want to keep your providers.") },
+      confirmButton = {
+        TextButton(onClick = {
+          confirmErase = false
+          val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+          if (!manager.clearApplicationUserData()) {
+            Toast.makeText(context, "Could not erase data", Toast.LENGTH_SHORT).show()
+          }
+        }) { Text("Erase everything") }
+      },
+      dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Cancel") } },
+    )
+  }
+  if (confirmHistory) {
+    AlertDialog(
+      onDismissRequest = { confirmHistory = false },
+      title = { Text("Clear history?") },
+      text = { Text("This removes Recently Played, recent searches and saved resume points. Favourites and playlists stay.") },
+      confirmButton = {
+        TextButton(onClick = {
+          confirmHistory = false
+          scope.launch {
+            (context as NilApp).repository.clearRecents()
+            context.clearRecentSearches()
+            np.com.sunilpr.nil.player.ResumeStore.clearAll(context)
+            Toast.makeText(context, "History cleared", Toast.LENGTH_SHORT).show()
+          }
+        }) { Text("Clear") }
+      },
+      dismissButton = { TextButton(onClick = { confirmHistory = false }) { Text("Cancel") } },
+    )
   }
 }
 
@@ -640,4 +735,22 @@ private fun infoIcon(page: InfoPage): Int = when (page) {
   InfoPage.PRIVACY -> R.drawable.ic_shield
   InfoPage.LICENCE -> R.drawable.ic_scale
   InfoPage.LIBRARIES -> R.drawable.ic_code
+}
+
+private suspend fun clearAppCache(context: android.content.Context): Long = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+  val before = context.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+  runCatching {
+    val loader = coil3.SingletonImageLoader.get(context)
+    loader.memoryCache?.clear()
+    loader.diskCache?.clear()
+  }
+  context.cacheDir.listFiles()?.forEach { runCatching { it.deleteRecursively() } }
+  val after = context.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+  (before - after).coerceAtLeast(0L)
+}
+
+private fun formatBytes(bytes: Long): String = when {
+  bytes >= 1L shl 20 -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+  bytes >= 1L shl 10 -> "%d KB".format(bytes / 1024)
+  else -> "$bytes B"
 }

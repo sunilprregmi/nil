@@ -34,6 +34,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import np.com.sunilpr.nil.R
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 
 enum class InfoPage(val title: String) {
   DISCLAIMER("Usage policy"),
@@ -46,13 +54,15 @@ enum class InfoPage(val title: String) {
 fun InfoPageScreen(page: InfoPage, onBack: () -> Unit) {
   val context = LocalContext.current
   val paragraphs: List<String> = when (page) {
-    InfoPage.DISCLAIMER -> stringArrayResource(R.array.usage_policy).toList() + stringArrayResource(R.array.disclaimer).toList()
+    InfoPage.DISCLAIMER -> emptyList()
     InfoPage.LIBRARIES -> emptyList()
     InfoPage.PRIVACY -> stringArrayResource(R.array.privacy_policy).toList()
     InfoPage.LICENCE -> remember {
-      context.assets.open("gpl-3.0.txt").bufferedReader().use { it.readText() }.split("\n\n")
+      listOf(context.assets.open("gpl-3.0.txt").bufferedReader().use { it.readText() }.trim())
     }
   }
+  val rules = if (page == InfoPage.DISCLAIMER) stringArrayResource(R.array.usage_policy).toList() else emptyList()
+  val notes = if (page == InfoPage.DISCLAIMER) stringArrayResource(R.array.disclaimer).toList() else emptyList()
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val links = LocalUriHandler.current
   Scaffold(
@@ -97,6 +107,26 @@ fun InfoPageScreen(page: InfoPage, onBack: () -> Unit) {
             }
           }
         }
+        InfoPage.DISCLAIMER -> {
+          item {
+            Text(
+              "What you agree to",
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp),
+            )
+          }
+          itemsIndexed(rules) { i, text -> PolicyPoint(i, rules.size, text, number = i + 1) }
+          item {
+            Text(
+              "Disclaimer",
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp),
+            )
+          }
+          itemsIndexed(notes) { i, text -> PolicyPoint(i, notes.size, text, number = null) }
+        }
         else -> {
           val blocks = paragraphs.filter { it.isNotBlank() }
           itemsIndexed(blocks) { i, text ->
@@ -104,6 +134,37 @@ fun InfoPageScreen(page: InfoPage, onBack: () -> Unit) {
               Text(text.trim(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(20.dp))
             }
           }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun PolicyPoint(index: Int, count: Int, text: String, number: Int?) {
+  val clean = text.trim()
+  val cut = clean.indexOf(". ").takeIf { it in 1..120 } ?: -1
+  val lead = if (cut > 0) clean.substring(0, cut + 1) else clean
+  val rest = if (cut > 0) clean.substring(cut + 2) else ""
+  GroupedItem(index, count, Modifier.fillMaxWidth()) {
+    Row(
+      Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+      horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      Box(
+        Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+        Alignment.Center,
+      ) {
+        if (number != null) {
+          Text(number.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        } else {
+          Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+      }
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(lead, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+        if (rest.isNotEmpty()) {
+          Text(rest, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
     }
@@ -160,11 +221,40 @@ fun AboutHeader() {
       )
     }
     Spacer(Modifier.width(16.dp))
+    val animate = remember {
+      android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }
+    val transition = rememberInfiniteTransition(label = "logo")
+    val outerTurn by transition.animateFloat(
+      0f, 360f, infiniteRepeatable(tween(24_000, easing = LinearEasing)), label = "outer",
+    )
+    val innerTurn by transition.animateFloat(
+      0f, -360f, infiniteRepeatable(tween(36_000, easing = LinearEasing)), label = "inner",
+    )
+    val pulse by transition.animateFloat(
+      0.94f, 1.06f, infiniteRepeatable(tween(2_400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse",
+    )
     Box(Modifier.size(112.dp), Alignment.Center) {
-      Box(Modifier.size(112.dp).clip(MaterialShapes.Sunny.toShape()).background(outer))
-      Box(Modifier.size(76.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(inner), Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_play), null, Modifier.size(36.dp), tint = glyph)
-      }
+      Box(
+        Modifier
+          .size(112.dp)
+          .graphicsLayer { if (animate) rotationZ = outerTurn }
+          .clip(MaterialShapes.Sunny.toShape())
+          .background(outer),
+      )
+      Box(
+        Modifier
+          .size(76.dp)
+          .graphicsLayer { if (animate) { rotationZ = innerTurn; scaleX = pulse; scaleY = pulse } }
+          .clip(MaterialShapes.Cookie9Sided.toShape())
+          .background(inner),
+      )
+      Icon(
+        painterResource(R.drawable.ic_play),
+        null,
+        Modifier.size(36.dp).graphicsLayer { if (animate) { scaleX = pulse; scaleY = pulse } },
+        tint = glyph,
+      )
     }
   }
 }

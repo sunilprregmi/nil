@@ -33,14 +33,14 @@ sealed interface Prepared {
 }
 
 object StreamFactory {
-  fun createPlayer(context: Context, preferPhoneAudio: Boolean = false, decoder: np.com.sunilpr.nil.data.DecoderMode = np.com.sunilpr.nil.data.DecoderMode.HW, buffer: np.com.sunilpr.nil.data.BufferSize = np.com.sunilpr.nil.data.BufferSize.DEFAULT): ExoPlayer {
+  fun createPlayer(context: Context, preferPhoneAudio: Boolean = false, decoder: np.com.sunilpr.nil.data.DecoderMode = np.com.sunilpr.nil.data.DecoderMode.HW, buffer: np.com.sunilpr.nil.data.BufferSize = np.com.sunilpr.nil.data.BufferSize.DEFAULT, dv7AsHdr10: Boolean = false): ExoPlayer {
     val renderers = DefaultRenderersFactory(context)
       .setExtensionRendererMode(
         if (preferPhoneAudio) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
         else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER,
       )
       .setEnableDecoderFallback(decoder != np.com.sunilpr.nil.data.DecoderMode.HW_PLUS)
-      .setMediaCodecSelector(videoDecoderSelector(decoder))
+      .setMediaCodecSelector(videoDecoderSelector(decoder, dv7AsHdr10))
     val builder = ExoPlayer.Builder(context, renderers)
     if (buffer.seconds > 0) {
       val ms = buffer.seconds * 1000
@@ -64,9 +64,11 @@ object StreamFactory {
       .build()
   }
 
-  private fun videoDecoderSelector(decoder: np.com.sunilpr.nil.data.DecoderMode) =
+  private fun videoDecoderSelector(decoder: np.com.sunilpr.nil.data.DecoderMode, dv7AsHdr10: Boolean) =
     androidx.media3.exoplayer.mediacodec.MediaCodecSelector { mime, secure, tunneling ->
-      val all = androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+
+      val lookup = if (dv7AsHdr10 && mime == MimeTypes.VIDEO_DOLBY_VISION) MimeTypes.VIDEO_H265 else mime
+      val all = androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT.getDecoderInfos(lookup, secure, tunneling)
       if (!MimeTypes.isVideo(mime)) all
       else when (decoder) {
         np.com.sunilpr.nil.data.DecoderMode.SW -> all.sortedByDescending { it.softwareOnly }

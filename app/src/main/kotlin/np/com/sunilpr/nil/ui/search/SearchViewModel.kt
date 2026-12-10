@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
+import np.com.sunilpr.nil.data.AdultFilter
 import np.com.sunilpr.nil.data.ChannelHit
 import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.addRecentSearch
@@ -37,8 +38,11 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
   private val _provider = MutableStateFlow<Long?>(null)
   val provider = _provider.asStateFlow()
 
-  private val all = combine(repository.observeAllChannels(), application.mergeDuplicates(), restricted, application.listOptions().map { it.hideNoUrl }) { channels, merge, hide, noUrl ->
-    val playable = if (noUrl) channels.filter { it.streamUrl.isNotBlank() } else channels
+  private val showAdult = application.listOptions().map { it.showAdult }.distinctUntilChanged()
+
+  private val all = combine(repository.observeAllChannels(), application.mergeDuplicates(), restricted, application.listOptions().map { it.hideNoUrl }, showAdult) { channels, merge, hide, noUrl, adult ->
+    val allowed = if (adult) channels else channels.filterNot { AdultFilter.isAdult(it.group, it.name) }
+    val playable = if (noUrl) allowed.filter { it.streamUrl.isNotBlank() } else allowed
     val visible = if (hide.isEmpty()) playable else playable.filter { ParentalLock.key(it.providerId, it.group) !in hide }
     if (merge) visible.distinctBy { it.name.trim().lowercase() to it.streamUrl.trim() } else visible
   }
@@ -56,14 +60,14 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
   private val keepRecent = application.playbackOptions().map { it.keepRecent }.distinctUntilChanged()
 
-  val continueWatching = combine(repository.observeRecentAll(40), keepRecent, restricted) { list, keep, hide ->
+  val continueWatching = combine(repository.observeRecentAll(40), keepRecent, restricted, showAdult) { list, keep, hide, adult ->
     if (!keep) emptyList<ChannelHit>()
-    else list.filter { ParentalLock.key(it.providerId, it.group) !in hide }.take(10)
+    else list.filter { ParentalLock.key(it.providerId, it.group) !in hide && (adult || !AdultFilter.isAdult(it.group, it.name)) }.take(10)
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<ChannelHit>())
 
-  val favourites = combine(repository.observeFavouriteHits(80), restricted) { list, hide ->
+  val favourites = combine(repository.observeFavouriteHits(80), restricted, showAdult) { list, hide, adult ->
     list
-      .filter { ParentalLock.key(it.providerId, it.group) !in hide }
+      .filter { ParentalLock.key(it.providerId, it.group) !in hide && (adult || !AdultFilter.isAdult(it.group, it.name)) }
       .distinctBy { it.name.trim().lowercase() to it.streamUrl.trim() }
       .take(30)
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<ChannelHit>())

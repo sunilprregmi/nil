@@ -1,6 +1,10 @@
 package np.com.sunilpr.nil.ui
 
+import android.content.Intent
 import android.widget.Toast
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -59,4 +63,36 @@ fun rememberBackupFileExporter(): () -> Unit {
     }
   }
   return { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); launcher.launch("nil-player-backup.json") }
+}
+
+@Composable
+fun rememberBackupSharer(): () -> Unit {
+  val context = LocalContext.current
+  val app = context.applicationContext
+  val scope = rememberCoroutineScope()
+  return {
+    scope.launch {
+      try {
+        val file = withContext(Dispatchers.IO) {
+          val dir = java.io.File(app.cacheDir, "backup").apply { mkdirs() }
+          dir.listFiles()?.forEach { it.delete() }
+          val (json, _) = Backup.build((app as NilApp).repository)
+          java.io.File(dir, "nil-player-backup.json").also { it.writeText(json.toString(2)) }
+        }
+        val uri = FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND)
+          .setType("application/json")
+          .putExtra(Intent.EXTRA_STREAM, uri)
+          .putExtra(Intent.EXTRA_SUBJECT, "Nil Player backup")
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = android.content.ClipData.newRawUri("Nil Player backup", uri)
+        np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop()
+        context.startActivity(Intent.createChooser(send, "Share backup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        Toast.makeText(app, "Couldn't share the backup", Toast.LENGTH_LONG).show()
+      }
+    }
+  }
 }

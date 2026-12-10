@@ -27,6 +27,12 @@ import np.com.sunilpr.nil.ui.provider.ProviderLogo
 import np.com.sunilpr.nil.ui.provider.providerColours
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
+import np.com.sunilpr.nil.NilApp
+import np.com.sunilpr.nil.data.Channel
 
 private val RowShape = RoundedCornerShape(20.dp)
 
@@ -43,11 +49,18 @@ internal fun ChannelItem(
   group: String? = null,
   swipe: Boolean = false,
   compact: Boolean = false,
+  channelId: Long = 0,
 ) {
   val missing = streamUrl != null && streamUrl.isBlank()
   val showUrl = missing || (LocalListOptions.current.showUrl && !streamUrl.isNullOrBlank())
   var menu by remember(name, logoUrl) { mutableStateOf(false) }
   val action = if (favourite) "Remove from favourites" else "Add to favourites"
+  val context = LocalContext.current
+  val extended = LocalListOptions.current.extendedMenu && channelId != 0L
+  val full by produceState<Channel?>(null, menu, extended, channelId) {
+    if (menu && extended) value = (context.applicationContext as NilApp).repository.getChannel(channelId)
+  }
+  val copies = remember(full) { full?.let(::copyActions).orEmpty() }
   val detail = listOfNotNull(group?.takeIf { it.isNotBlank() }, provider?.name).joinToString(" · ")
   Box {
     if (grid) {
@@ -103,7 +116,8 @@ internal fun ChannelItem(
       if (swipe) SwipeToFavourite(favourite, onFavourite, card) else card()
     }
     DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
-      DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+      val groups = if (copies.isEmpty()) 1 else 2
+      DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups)) {
         DropdownMenuItem(
           text = { Text(action) },
           onClick = { menu = false; onFavourite() },
@@ -113,8 +127,40 @@ internal fun ChannelItem(
           },
         )
       }
+      if (copies.isNotEmpty()) {
+        DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
+          copies.forEachIndexed { i, (label, value) ->
+            DropdownMenuItem(
+              text = { Text(label) },
+              onClick = { menu = false; copyText(context, label, value) },
+              shape = MenuDefaults.itemShape(i, copies.size).shape,
+              leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) },
+            )
+          }
+        }
+      }
     }
   }
+}
+
+private fun copyActions(channel: Channel): List<Pair<String, String>> {
+  fun header(name: String) = channel.headers.entries
+    .firstOrNull { it.key.equals(name, ignoreCase = true) }?.value?.takeIf { it.isNotBlank() }
+  return listOfNotNull(
+    channel.name.takeIf { it.isNotBlank() }?.let { "Copy name" to it },
+    channel.drmLicense?.takeIf { it.isNotBlank() && channel.drmType.equals("clearkey", ignoreCase = true) }?.let { "Copy ClearKey" to it },
+    header("user-agent")?.let { "Copy user agent" to it },
+    header("origin")?.let { "Copy origin" to it },
+    header("referer")?.let { "Copy referer" to it },
+    header("cookie")?.let { "Copy cookie" to it },
+    channel.streamUrl.takeIf { it.isNotBlank() }?.let { "Copy URL" to it },
+  )
+}
+
+private fun copyText(context: android.content.Context, label: String, value: String) {
+  val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+  clipboard.setPrimaryClip(ClipData.newPlainText(label.removePrefix("Copy ").replaceFirstChar { it.uppercase() }, value))
+  if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
 }
 
 @Composable

@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.R
+import np.com.sunilpr.nil.data.AdultFilter
 import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.listOptions
 import np.com.sunilpr.nil.data.playbackOptions
@@ -58,12 +59,13 @@ internal fun ChannelPanel(
     if (group == RECENT_GROUP) repository.observeRecentChannels(providerId) else repository.observeProviderChannels(providerId, group)
   }.collectAsStateWithLifecycle(emptyList())
   val hideNoUrl by remember { context.applicationContext.listOptions().map { it.hideNoUrl } }.collectAsStateWithLifecycle(true)
-  val visibleChannels = remember(channels, restricted, hideNoUrl) {
-    channels.filter { (!hideNoUrl || it.streamUrl.isNotBlank()) && ParentalLock.key(providerId, it.group) !in restricted }
+  val showAdult by remember { context.applicationContext.listOptions().map { it.showAdult } }.collectAsStateWithLifecycle(false)
+  val visibleChannels = remember(channels, restricted, hideNoUrl, showAdult) {
+    channels.filter { (!hideNoUrl || it.streamUrl.isNotBlank()) && (showAdult || !AdultFilter.isAdult(it.group, it.name)) && ParentalLock.key(providerId, it.group) !in restricted }
   }
   val listState = rememberLazyListState()
   val groupState = rememberLazyListState()
-  val names = listOf<String?>(null) + listOfNotNull(RECENT_GROUP.takeIf { showRecent }) + groups.filterNot { it.equals("All", ignoreCase = true) || ParentalLock.key(providerId, it) in restricted }
+  val names = listOf<String?>(null) + listOfNotNull(RECENT_GROUP.takeIf { showRecent }) + groups.filterNot { it.equals("All", ignoreCase = true) || ParentalLock.key(providerId, it) in restricted || (!showAdult && AdultFilter.isAdultText(it)) }
   LaunchedEffect(group, visibleChannels.isNotEmpty()) {
     val index = visibleChannels.indexOfFirst { it.id == currentId }
     if (index >= 0) listState.centerOn(index)

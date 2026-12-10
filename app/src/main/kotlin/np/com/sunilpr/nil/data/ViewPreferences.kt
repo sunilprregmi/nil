@@ -218,6 +218,9 @@ enum class Flag(val key: String, val default: Boolean) {
   HIDE_NO_URL("hide_no_url", true),
   DOUBLE_TAP_SEEK("double_tap_seek", true),
   HOLD_SPEED("hold_speed", true),
+  EXTENDED_MENU("extended_channel_menu", false),
+  SHOW_ADULT("show_adult_channels", false),
+  DV7_AS_HDR10("dv7_as_hdr10", false),
 }
 
 enum class ResumeMode(val label: String) { ASK("Ask"), OFF("Off"), ON("On") }
@@ -236,6 +239,7 @@ data class PlaybackOptions(
   val swipeChannels: Boolean = true,
   val doubleTapSeek: Boolean = true,
   val holdSpeed: Boolean = true,
+  val dv7AsHdr10: Boolean = false,
 )
 
 data class ListOptions(
@@ -245,6 +249,8 @@ data class ListOptions(
   val logoCache: Boolean = false,
   val providerLogoCache: Boolean = true,
   val hideNoUrl: Boolean = true,
+  val extendedMenu: Boolean = false,
+  val showAdult: Boolean = false,
 )
 
 private val resumeKey = stringPreferencesKey("resume_mode")
@@ -284,6 +290,7 @@ fun Context.playbackOptions() = dataStore.data.map { p ->
     swipeChannels = p.flag(Flag.SWIPE_CHANNELS),
     doubleTapSeek = p.flag(Flag.DOUBLE_TAP_SEEK),
     holdSpeed = p.flag(Flag.HOLD_SPEED),
+    dv7AsHdr10 = p.flag(Flag.DV7_AS_HDR10),
   )
 }
 
@@ -295,6 +302,8 @@ fun Context.listOptions() = dataStore.data.map { p ->
     logoCache = p.flag(Flag.LOGO_CACHE),
     providerLogoCache = p.flag(Flag.PROVIDER_LOGO_CACHE),
     hideNoUrl = p.flag(Flag.HIDE_NO_URL),
+    extendedMenu = p.flag(Flag.EXTENDED_MENU),
+    showAdult = p.flag(Flag.SHOW_ADULT),
   )
 }
 
