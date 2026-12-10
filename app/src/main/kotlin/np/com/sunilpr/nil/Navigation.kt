@@ -84,17 +84,23 @@ private val TabEntry = mapOf<String, Any>(TabMeta to true)
 
 private fun sharedAxisX(forward: Boolean, distance: Int): ContentTransform {
   val sign = if (forward) 1 else -1
-  return (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { sign * distance } +
+  val transform = (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { sign * distance } +
     fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing))) togetherWith
     (slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -sign * distance } +
       fadeOut(tween(90, easing = FastOutLinearInEasing)))
+  transform.targetContentZIndex = if (forward) 1f else -1f
+  return transform
 }
 
 private fun predictiveBack(edge: Int, distance: Int): ContentTransform {
   val sign = if (edge == 0) -1 else 1
-  return slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { sign * distance } togetherWith
+  val transform = (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -sign * distance } +
+    fadeIn(tween(210, easing = LinearOutSlowInEasing))) togetherWith
     (scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.9f) +
-      slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -sign * distance })
+      slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { sign * distance } +
+      fadeOut(tween(300, easing = FastOutLinearInEasing)))
+  transform.targetContentZIndex = -1f
+  return transform
 }
 
 private fun fadeThrough(): ContentTransform =
@@ -114,6 +120,7 @@ fun MainNavigation(start: List<NavKey>) {
     Box(Modifier.fillMaxSize().clip(shape).background(bg)) { content() }
   }
   val slide = with(LocalDensity.current) { 30.dp.roundToPx() }
+  val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
   val go: (NavKey) -> Unit = { if (backStack.lastOrNull() != it) backStack.add(it) }
 
   val tab: (NavKey) -> Unit = { key ->
@@ -166,7 +173,7 @@ fun MainNavigation(start: List<NavKey>) {
   NavDisplay(
     backStack = backStack,
     modifier = Modifier.background(bg),
-    onBack = { backStack.removeLastOrNull() },
+    onBack = back,
     transitionSpec = {
       if (isTabSwitch(initialState.entries, targetState.entries)) fadeThrough() else sharedAxisX(true, slide)
     },
@@ -192,25 +199,26 @@ fun MainNavigation(start: List<NavKey>) {
               go(Channels(it))
             },
             onEdit = { go(EditProvider(it)) },
+            onPlay = { go(Player(it)) },
             bottomBar = {},
           )
           }
         }
         entry<EditProvider> { key ->
           page {
-          AddProviderScreen(key.id, onBack = { backStack.removeLastOrNull() }, prefill = key)
+          AddProviderScreen(key.id, onBack = back, prefill = key)
           }
         }
         entry<Channels> { key ->
           page {
           ChannelsScreen(
             key.providerId,
-            onBack = { backStack.removeLastOrNull() },
+            onBack = back,
             onPlay = { go(Player(it)) },
           )
           }
         }
-        entry<Player> { key -> page { PlayerScreen(key.channelId, onBack = { backStack.removeLastOrNull() }) } }
+        entry<Player> { key -> page { PlayerScreen(key.channelId, onBack = back) } }
         entry<Search>(metadata = TabEntry) { page { SearchScreen(onPlay = { go(Player(it)) }, bottomBar = {}) } }
         entry<Samples>(metadata = TabEntry) {
           page {
@@ -223,7 +231,7 @@ fun MainNavigation(start: List<NavKey>) {
         entry<SingleStream>(metadata = TabEntry) {
           page {
           StreamScreen(
-            onPlay = { go(SamplePlayer(streamName(it.url), it.url, it.drmType, it.drmLicense, it.headers)) },
+            onPlay = { go(SamplePlayer(streamName(it.url), it.url, it.drmType, it.drmLicense, it.headers, proxyType = it.proxy?.type?.name, proxyHost = it.proxy?.host, proxyPort = it.proxy?.port ?: 0, proxyUser = it.proxy?.user, proxyPass = it.proxy?.pass)) },
             bottomBar = {},
           )
           }
@@ -232,7 +240,11 @@ fun MainNavigation(start: List<NavKey>) {
           page {
           PlayerScreen(
             0L,
-            onBack = { backStack.removeLastOrNull() },
+            onBack = back,
+            sampleProxy = key.proxyType?.let { type ->
+              np.com.sunilpr.nil.data.ProxyType.entries.firstOrNull { it.name == type }?.takeIf { it != np.com.sunilpr.nil.data.ProxyType.NONE && !key.proxyHost.isNullOrBlank() }
+                ?.let { np.com.sunilpr.nil.data.ProxyConfig(it, key.proxyHost.orEmpty(), key.proxyPort, key.proxyUser, key.proxyPass) }
+            },
             sample = Channel(id = -1, providerId = 0, name = key.name, group = key.group, streamUrl = key.url, drmType = key.drmType, drmLicense = key.drmLicense, headers = key.headers),
           )
           }
@@ -241,10 +253,10 @@ fun MainNavigation(start: List<NavKey>) {
         entry<InfoScreen> { key ->
           page {
             val info = InfoPage.entries.firstOrNull { it.name == key.page }
-            if (info == null) LaunchedEffect(Unit) { backStack.removeLastOrNull() } else InfoPageScreen(info, onBack = { backStack.removeLastOrNull() })
+            if (info == null) LaunchedEffect(Unit) { back() } else InfoPageScreen(info, onBack = back)
           }
         }
-        entry<SettingsPage> { key -> page { SettingsSectionScreen(key.section, onBack = { backStack.removeLastOrNull() }, onInfo = { go(InfoScreen(it.name)) }) } }
+        entry<SettingsPage> { key -> page { SettingsSectionScreen(key.section, onBack = back, onInfo = { go(InfoScreen(it.name)) }) } }
       },
   )
   }

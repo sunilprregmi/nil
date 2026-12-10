@@ -2,10 +2,12 @@
 
 package np.com.sunilpr.nil.ui.channels
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,6 +16,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.Provider
@@ -21,6 +24,11 @@ import np.com.sunilpr.nil.ui.CircleImage
 import np.com.sunilpr.nil.ui.LocalListOptions
 import np.com.sunilpr.nil.ui.ScrollingText
 import np.com.sunilpr.nil.ui.provider.ProviderLogo
+import np.com.sunilpr.nil.ui.provider.providerColours
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
+
+private val RowShape = RoundedCornerShape(20.dp)
 
 @Composable
 internal fun ChannelItem(
@@ -32,32 +40,67 @@ internal fun ChannelItem(
   onFavourite: () -> Unit,
   provider: Provider? = null,
   streamUrl: String? = null,
+  group: String? = null,
+  swipe: Boolean = false,
+  compact: Boolean = false,
 ) {
   val missing = streamUrl != null && streamUrl.isBlank()
   val showUrl = missing || (LocalListOptions.current.showUrl && !streamUrl.isNullOrBlank())
   var menu by remember(name, logoUrl) { mutableStateOf(false) }
   val action = if (favourite) "Remove from favourites" else "Add to favourites"
-  val press = Modifier
-    .fillMaxWidth()
-    .clip(MaterialTheme.shapes.large)
-    .alpha(if (missing) 0.6f else 1f)
-    .combinedClickable(onClick = onClick, onLongClickLabel = action, onLongClick = { menu = true })
-    .padding(4.dp)
+  val detail = listOfNotNull(group?.takeIf { it.isNotBlank() }, provider?.name).joinToString(" · ")
   Box {
     if (grid) {
-      Column(press, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ChannelLogo(logoUrl, favourite, provider, 28.dp, Modifier.fillMaxWidth().aspectRatio(1f))
-        ScrollingText(name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+      Column(
+        Modifier
+          .fillMaxWidth()
+          .clip(MaterialTheme.shapes.large)
+          .alpha(if (missing) 0.6f else 1f)
+          .combinedClickable(onClick = onClick, onLongClickLabel = action, onLongClick = { menu = true })
+          .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        ChannelLogo(name, logoUrl, favourite, provider, 28.dp, Modifier.fillMaxWidth().aspectRatio(1f))
+        ScrollingText(name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (detail.isNotEmpty()) Detail(detail, TextAlign.Center)
         if (showUrl) UrlLine(streamUrl.orEmpty(), TextAlign.Center)
       }
     } else {
-      Row(press, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChannelLogo(logoUrl, favourite, provider, 22.dp, Modifier.size(56.dp))
-        Column(Modifier.weight(1f)) {
-          ScrollingText(name, style = MaterialTheme.typography.labelLarge)
-          if (showUrl) UrlLine(streamUrl.orEmpty(), TextAlign.Start)
+      val card: @Composable () -> Unit = {
+        Surface(
+          shape = RowShape,
+          color = MaterialTheme.colorScheme.surfaceContainer,
+          modifier = Modifier.fillMaxWidth().alpha(if (missing) 0.6f else 1f),
+        ) {
+          Row(
+            Modifier
+              .combinedClickable(onClick = onClick, onLongClickLabel = action, onLongClick = { menu = true })
+              .padding(start = if (compact) 8.dp else 12.dp, top = 8.dp, end = if (compact) 10.dp else 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+          ) {
+            ChannelLogo(name, logoUrl, false, provider, 22.dp, Modifier.size(if (compact) 40.dp else 48.dp))
+            Column(Modifier.weight(1f)) {
+              ScrollingText(name, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall)
+              if (detail.isNotEmpty()) Detail(detail, TextAlign.Start)
+              if (showUrl) UrlLine(streamUrl.orEmpty(), TextAlign.Start)
+            }
+            if (compact) {
+              if (favourite) Icon(painterResource(R.drawable.ic_star), "Favourite", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            } else {
+              IconButton(onClick = onFavourite) {
+                Icon(
+                  painterResource(if (favourite) R.drawable.ic_star else R.drawable.ic_star_outline),
+                  action,
+                  tint = if (favourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+          }
         }
       }
+      if (swipe) SwipeToFavourite(favourite, onFavourite, card) else card()
     }
     DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
       DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
@@ -75,14 +118,69 @@ internal fun ChannelItem(
 }
 
 @Composable
-private fun ChannelLogo(logoUrl: String?, favourite: Boolean, provider: Provider?, badgeSize: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun SwipeToFavourite(favourite: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+  val latest by rememberUpdatedState(onToggle)
+  val state = rememberSwipeToDismissBoxState()
+  LaunchedEffect(state.currentValue) {
+    if (state.currentValue != SwipeToDismissBoxValue.Settled) {
+      latest()
+      state.snapTo(SwipeToDismissBoxValue.Settled)
+    }
+  }
+  SwipeToDismissBox(
+    state = state,
+    backgroundContent = {
+      if (state.dismissDirection != SwipeToDismissBoxValue.Settled) {
+        Box(
+          Modifier
+            .fillMaxSize()
+            .clip(RowShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 24.dp),
+          contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
+        ) {
+          Icon(
+            painterResource(if (favourite) R.drawable.ic_star_outline else R.drawable.ic_star),
+            null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+          )
+        }
+      }
+    },
+    content = { content() },
+  )
+}
+
+@Composable
+internal fun ChannelLogo(
+  name: String,
+  logoUrl: String?,
+  favourite: Boolean,
+  provider: Provider?,
+  badgeSize: Dp,
+  modifier: Modifier,
+  shape: Shape = CircleShape,
+) {
+  val seed = remember(name) { name.hashCode().toLong() }
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val colours = remember(seed, dark) { providerColours(seed, dark) }
+  val initials = remember(name) { channelInitials(name) }
   Box(modifier) {
-    CircleImage(logoUrl, R.drawable.logo_tv, Modifier.fillMaxSize())
+    CircleImage(
+      logoUrl,
+      R.drawable.logo_tv,
+      Modifier.fillMaxSize(),
+      ambient = !logoUrl.isNullOrBlank(),
+      tile = colours.first,
+      tint = colours.second,
+      shape = shape,
+      initials = initials,
+    )
     if (favourite) {
       Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.align(if (provider != null) Alignment.TopEnd else Alignment.BottomEnd),
+        modifier = Modifier.align(if (provider != null) Alignment.TopEnd else Alignment.BottomEnd).padding(4.dp),
       ) {
         Icon(painterResource(R.drawable.ic_star), "Favourite", Modifier.padding(3.dp).size(14.dp))
       }
@@ -103,6 +201,17 @@ private fun ChannelLogo(logoUrl: String?, favourite: Boolean, provider: Provider
 }
 
 @Composable
+private fun Detail(text: String, align: TextAlign) {
+  ScrollingText(
+    text,
+    style = MaterialTheme.typography.labelSmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = align,
+    modifier = Modifier.fillMaxWidth(),
+  )
+}
+
+@Composable
 private fun UrlLine(url: String, align: TextAlign) {
   ScrollingText(
     url.ifBlank { "No stream URL" },
@@ -111,4 +220,14 @@ private fun UrlLine(url: String, align: TextAlign) {
     textAlign = align,
     modifier = Modifier.fillMaxWidth(),
   )
+}
+
+internal fun channelInitials(name: String): String {
+  val words = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+  val text = when {
+    words.isEmpty() -> "TV"
+    words.size == 1 -> words[0].take(2)
+    else -> "${words[0].first()}${words[1].first()}"
+  }
+  return text.uppercase()
 }

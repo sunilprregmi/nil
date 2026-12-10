@@ -16,12 +16,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.net.URI
 import np.com.sunilpr.nil.player.ClearKey
+import np.com.sunilpr.nil.data.ProxyConfig
+import np.com.sunilpr.nil.data.ProxyType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 
 data class StreamRequest(
   val url: String,
   val headers: Map<String, String>,
   val drmType: String?,
   val drmLicense: String?,
+  val proxy: ProxyConfig? = null,
 )
 
 private enum class DrmChoice(val label: String, val type: String?) {
@@ -66,8 +70,15 @@ fun StreamScreen(onPlay: (StreamRequest) -> Unit, bottomBar: @Composable () -> U
   var customAgent by rememberSaveable { mutableStateOf("") }
   var agentMenu by remember { mutableStateOf(false) }
   var showError by rememberSaveable { mutableStateOf(false) }
+  var proxyType by rememberSaveable { mutableStateOf(ProxyType.NONE) }
+  var proxyHost by rememberSaveable { mutableStateOf("") }
+  var proxyPort by rememberSaveable { mutableStateOf("") }
+  var proxyUser by rememberSaveable { mutableStateOf("") }
+  var proxyPass by rememberSaveable { mutableStateOf("") }
 
   val valid = url.trim().let { it.startsWith("http://", true) || it.startsWith("https://", true) || it.startsWith("rtsp://", true) || it.startsWith("rtmp", true) || it.startsWith("udp://", true) }
+
+  val proxyOk = proxyType == ProxyType.NONE || (proxyHost.isNotBlank() && proxyPort.toIntOrNull() in 1..65535)
 
   val licenseOk = drm != DrmChoice.CLEARKEY || license.isBlank() || ClearKey.isUrl(license.trim()) || ClearKey.licenseJson(license) != null
 
@@ -139,9 +150,59 @@ fun StreamScreen(onPlay: (StreamRequest) -> Unit, bottomBar: @Composable () -> U
         OutlinedTextField(customAgent, { customAgent = it }, label = { Text("Custom user agent") }, modifier = Modifier.fillMaxWidth())
       }
 
+      Text("Proxy (optional)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+      SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        ProxyType.entries.forEachIndexed { i, value ->
+          SegmentedButton(
+            selected = proxyType == value,
+            onClick = { proxyType = value; showError = false },
+            shape = SegmentedButtonDefaults.itemShape(i, ProxyType.entries.size),
+          ) { Text(value.label, maxLines = 1) }
+        }
+      }
+      if (proxyType != ProxyType.NONE) {
+        val proxyError = showError && !proxyOk
+        OutlinedTextField(
+          value = proxyHost,
+          onValueChange = { proxyHost = it.trim() },
+          label = { Text("Address") },
+          singleLine = true,
+          isError = proxyError,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = proxyPort,
+          onValueChange = { proxyPort = it.filter(Char::isDigit).take(5) },
+          label = { Text("Port") },
+          singleLine = true,
+          isError = proxyError,
+          supportingText = if (proxyError) { { Text("Enter the proxy address and a port from 1 to 65535") } } else null,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = proxyUser,
+          onValueChange = { proxyUser = it.replace("\n", "") },
+          label = { Text("Username (optional)") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        if (proxyUser.isNotBlank()) {
+          OutlinedTextField(
+            value = proxyPass,
+            onValueChange = { proxyPass = it },
+            label = { Text("Password") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+
       Button(
         onClick = {
-          if (!valid || !licenseOk) {
+          if (!valid || !licenseOk || !proxyOk) {
             showError = true
           } else {
             val headers = linkedMapOf<String, String>()
@@ -156,6 +217,13 @@ fun StreamScreen(onPlay: (StreamRequest) -> Unit, bottomBar: @Composable () -> U
                 headers,
                 drm.type,
                 license.trim().takeIf { drm != DrmChoice.NONE && it.isNotEmpty() },
+                if (proxyType == ProxyType.NONE) null else ProxyConfig(
+                  proxyType,
+                  proxyHost.trim(),
+                  proxyPort.toInt(),
+                  proxyUser.trim().takeIf { it.isNotEmpty() },
+                  proxyPass.takeIf { proxyUser.isNotBlank() && it.isNotEmpty() },
+                ),
               ),
             )
           }

@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -51,12 +52,12 @@ import np.com.sunilpr.nil.ui.theme.colorSchemeFor
 private enum class LockStep { NEW, CHECK_CHANGE, CHECK_REMOVE, REMOVE }
 
 enum class SettingsSection(val title: String, val summary: String, @param:DrawableRes val icon: Int) {
-  APPEARANCE("Appearance", "Theme, colours, layout", R.drawable.ic_brightness),
+  APPEARANCE("Look and feel", "Theme, home, screen", R.drawable.ic_brightness),
   PLAYBACK("Playback", "Video, audio, resume", R.drawable.ic_play),
-  GESTURES("Gestures and controls", "Taps and swipes", R.drawable.ic_forward),
-  PLAYLISTS("Playlists and channels", "Lists and caches", R.drawable.ic_list),
-  ADVANCED("Advanced video", "Decoder and render", R.drawable.ic_decoder),
-  PARENTAL("Parental lock", "PIN and groups", R.drawable.ic_lock),
+  GESTURES("Controls", "Taps and swipes", R.drawable.ic_forward),
+  PLAYLISTS("Playlists", "Channels and cache", R.drawable.ic_list),
+  ADVANCED("Decoder", "Decoder and render", R.drawable.ic_decoder),
+  PARENTAL("Privacy and security", "Parental lock and PIN", R.drawable.ic_lock),
   BACKUP("Backup", "Export and import", R.drawable.ic_paste),
   UPDATES("Background updates", "Notifications, battery", R.drawable.ic_refresh),
   ABOUT("About", "Version and policies", R.drawable.ic_info),
@@ -66,9 +67,9 @@ enum class SettingsSection(val title: String, val summary: String, @param:Drawab
 fun SettingsScreen(bottomBar: @Composable () -> Unit, onOpen: (SettingsSection) -> Unit) {
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val clusters = listOf(
-    listOf(SettingsSection.APPEARANCE, SettingsSection.PLAYBACK, SettingsSection.GESTURES, SettingsSection.PLAYLISTS, SettingsSection.ADVANCED),
-    listOf(SettingsSection.PARENTAL, SettingsSection.BACKUP, SettingsSection.UPDATES),
-    listOf(SettingsSection.ABOUT),
+    listOf(SettingsSection.APPEARANCE, SettingsSection.PLAYBACK, SettingsSection.GESTURES, SettingsSection.PLAYLISTS),
+    listOf(SettingsSection.ADVANCED, SettingsSection.UPDATES),
+    listOf(SettingsSection.PARENTAL, SettingsSection.BACKUP, SettingsSection.ABOUT),
   )
   Scaffold(
     modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -80,12 +81,10 @@ fun SettingsScreen(bottomBar: @Composable () -> Unit, onOpen: (SettingsSection) 
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       clusters.forEach { cluster ->
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-          Column(Modifier.padding(vertical = 4.dp)) {
-            cluster.forEach { section ->
-              CompositionLocalProvider(LocalBadge provides section.ordinal) {
-                ActionRow(section.icon, section.title, section.summary) { onOpen(section) }
-              }
+        GroupedColumn {
+          cluster.forEach { section ->
+            CompositionLocalProvider(LocalBadge provides section.ordinal) {
+              ActionRow(section.icon, section.title, section.summary) { onOpen(section) }
             }
           }
         }
@@ -157,99 +156,117 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
     ) {
       CompositionLocalProvider(LocalBadge provides section.ordinal) {
       when (section) {
-        SettingsSection.APPEARANCE -> Group(null) {
-          SegmentedRow(R.drawable.ic_brightness, "Theme", ThemeMode.entries, theme, { it.label }) { scope.launch { context.setThemeMode(it) } }
-          SegmentedRow(
-            R.drawable.ic_grid, "Channel layout", listOf(true, false), channelGrid,
-            { if (it) "Grid" else "List" },
-          ) { scope.launch { context.setChannelGrid(it) } }
-          DialogRow(R.drawable.ic_home, "Start page", StartPage.entries, start, { it.label }) { scope.launch { context.setStartPage(it) } }
-          SwitchRow(R.drawable.ic_brightness, "Amoled black", "Pure black", amoled) { scope.launch { context.setAmoledBlack(it) } }
-          SwitchRow(R.drawable.ic_aspect, "Immersive mode", "Hide system bars", immersive) { scope.launch { context.setImmersiveMode(it) } }
-          SwitchRow(R.drawable.ic_home, "Hide add button", "Use launcher shortcut", hideAdd) { scope.launch { context.setHideHomeAddProvider(it) } }
-          SwitchRow(
-            R.drawable.ic_aspect,
-            "Reachable layout",
-            if (DeviceCapabilities.isOneUi) "Large header"
-            else "Swipe down to pull the screen closer",
-            reachable,
-          ) { scope.launch { context.setReachableMode(it) } }
-          AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
+        SettingsSection.APPEARANCE -> {
+          Group("Theme") {
+            SegmentedRow(R.drawable.ic_brightness, "Theme", ThemeMode.entries, theme, { it.label }) { scope.launch { context.setThemeMode(it) } }
+            AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
+            SwitchRow(R.drawable.ic_contrast, "Pure black", "For dark theme", amoled) { scope.launch { context.setAmoledBlack(it) } }
+          }
+          Group("Home") {
+            DialogRow(R.drawable.ic_home, "Start page", StartPage.entries, start, { it.label }) { scope.launch { context.setStartPage(it) } }
+            SegmentedRow(
+              R.drawable.ic_grid, "Channel layout", listOf(true, false), channelGrid,
+              { if (it) "Grid" else "List" },
+            ) { scope.launch { context.setChannelGrid(it) } }
+            SwitchRow(R.drawable.ic_add, "Hide add button", "Use launcher shortcut", hideAdd) { scope.launch { context.setHideHomeAddProvider(it) } }
+            SwitchRow(R.drawable.ic_link, "Show URL", "Under providers and channels", lists.showUrl) { scope.launch { context.setFlag(Flag.SHOW_URL, it) } }
+            SwitchRow(R.drawable.ic_image_off, "Hide images", "Text only", lists.hideChannelImage) { scope.launch { context.setFlag(Flag.HIDE_IMAGE, it) } }
+          }
+          Group("Screen") {
+            SwitchRow(R.drawable.ic_fullscreen, "Immersive mode", "Hide system bars", immersive) { scope.launch { context.setImmersiveMode(it) } }
+            SwitchRow(
+              R.drawable.ic_reach,
+              "Reachable layout",
+              if (DeviceCapabilities.isOneUi) "Large header"
+              else "Swipe down to pull the screen closer",
+              reachable,
+            ) { scope.launch { context.setReachableMode(it) } }
+          }
         }
 
-        SettingsSection.PLAYBACK -> Group(null) {
-          DialogRow(R.drawable.ic_aspect, "Default aspect ratio", AspectMode.entries, aspect, { it.label }) {
-            scope.launch { context.setAspectMode(it) }
+        SettingsSection.PLAYBACK -> {
+          Group("Video") {
+            DialogRow(R.drawable.ic_aspect, "Default aspect ratio", AspectMode.entries, aspect, { it.label }) {
+              scope.launch { context.setAspectMode(it) }
+            }
+            DialogRow(R.drawable.ic_rotate, "Player screen orientation", OrientationLock.entries, orientation, { it.label }) {
+              scope.launch { context.setOrientationLock(it) }
+            }
+            SwitchRow(R.drawable.ic_ambient, "Ambient mode", "Soft glow around video", ambient) { scope.launch { context.setAmbientPlayback(it) } }
+            SwitchRow(R.drawable.ic_pip, "Auto PiP", "Minimize video when leaving", playback.autoPip) { scope.launch { context.setFlag(Flag.AUTO_PIP, it) } }
           }
-          DialogRow(
-            R.drawable.ic_speed, "Buffer size", BufferSize.entries, buffer, { it.label },
-            note = "Small starts faster. Large copes better with a weak connection.",
-          ) { scope.launch { context.setBufferSize(it) } }
-          SwitchRow(R.drawable.ic_pip, "Auto PiP", "Minimize video when leaving", playback.autoPip) { scope.launch { context.setFlag(Flag.AUTO_PIP, it) } }
-          SwitchRow(R.drawable.ic_tracks, "Remember audio track", "Per channel", playback.rememberAudio) { on ->
-            scope.launch { context.setFlag(Flag.REMEMBER_AUDIO, on) }
-            if (!on) np.com.sunilpr.nil.player.AudioMemory.clear(context)
+          Group("Audio") {
+            SwitchRow(R.drawable.ic_tracks, "Remember audio track", "Per channel", playback.rememberAudio) { on ->
+              scope.launch { context.setFlag(Flag.REMEMBER_AUDIO, on) }
+              if (!on) np.com.sunilpr.nil.player.AudioMemory.clear(context)
+            }
+            SwitchRow(R.drawable.ic_mute, "Skip silence", "Trim silent parts", playback.skipSilence) { scope.launch { context.setFlag(Flag.SKIP_SILENCE, it) } }
+            SwitchRow(R.drawable.ic_bolt, "Volume boost", "Allow up to 125%", boost) { scope.launch { context.setVolumeBoost(it) } }
+            SwitchRow(R.drawable.ic_headphones, "Background play", "Sound with screen off", background) { scope.launch { context.setBackgroundAudio(it) } }
           }
-          SwitchRow(R.drawable.ic_volume, "Skip silence", "Trim silent parts", playback.skipSilence) { scope.launch { context.setFlag(Flag.SKIP_SILENCE, it) } }
-          DialogRow(R.drawable.ic_rotate, "Player screen orientation", OrientationLock.entries, orientation, { it.label }) {
-            scope.launch { context.setOrientationLock(it) }
-          }
-          SwitchRow(R.drawable.ic_timer, "Recent history", "Adds Recently Played", playback.keepRecent) { on ->
-            scope.launch {
-              context.setFlag(Flag.KEEP_RECENT, on)
-              if (!on) (context as NilApp).repository.clearRecents()
+          Group("Subtitles") {
+            ActionRow(R.drawable.ic_subtitles, "Subtitle style", "Opens Android caption settings") {
+              try {
+                context.startActivity(Intent(Settings.ACTION_CAPTIONING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+              } catch (_: Exception) {
+                Toast.makeText(context, "Caption settings are not available", Toast.LENGTH_SHORT).show()
+              }
             }
           }
-          DialogRow(R.drawable.ic_play, "Resume playback", ResumeMode.entries, playback.resume, { it.label }) { scope.launch { context.setResumeMode(it) } }
-          AutoRetryRow(playback.autoRetrySeconds) { scope.launch { context.setAutoRetrySeconds(it) } }
-          SwitchRow(R.drawable.ic_ambient, "Ambient mode", "Soft glow around video", ambient) { scope.launch { context.setAmbientPlayback(it) } }
-          SwitchRow(R.drawable.ic_play, "Background play", "Sound with screen off", background) { scope.launch { context.setBackgroundAudio(it) } }
-          SwitchRow(R.drawable.ic_volume, "Volume boost", "Allow up to 125%", boost) { scope.launch { context.setVolumeBoost(it) } }
-          ActionRow(R.drawable.ic_tracks, "Subtitle style", "Opens Android caption settings") {
-            try {
-              context.startActivity(Intent(Settings.ACTION_CAPTIONING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: Exception) {
-              Toast.makeText(context, "Caption settings are not available", Toast.LENGTH_SHORT).show()
+          Group("Behaviour") {
+            DialogRow(R.drawable.ic_history, "Resume playback", ResumeMode.entries, playback.resume, { it.label }) { scope.launch { context.setResumeMode(it) } }
+            AutoRetryRow(playback.autoRetrySeconds) { scope.launch { context.setAutoRetrySeconds(it) } }
+            DialogRow(
+              R.drawable.ic_buffer, "Buffer size", BufferSize.entries, buffer, { it.label },
+              note = "Small starts faster. Large copes better with a weak connection.",
+            ) { scope.launch { context.setBufferSize(it) } }
+            SwitchRow(R.drawable.ic_timer, "Recent history", "Adds Recently Played", playback.keepRecent) { on ->
+              scope.launch {
+                context.setFlag(Flag.KEEP_RECENT, on)
+                if (!on) (context as NilApp).repository.clearRecents()
+              }
             }
           }
         }
 
         SettingsSection.GESTURES -> Group(null) {
-          SwitchRow(R.drawable.ic_forward, "Double tap to seek", "Left or right side", playback.doubleTapSeek) { scope.launch { context.setFlag(Flag.DOUBLE_TAP_SEEK, it) } }
+          SwitchRow(R.drawable.ic_double_tap, "Double tap to seek", "Left or right side", playback.doubleTapSeek) { scope.launch { context.setFlag(Flag.DOUBLE_TAP_SEEK, it) } }
           SkipRow(playback.skipSeconds) { scope.launch { context.setSkipSeconds(it) } }
           SwitchRow(R.drawable.ic_speed, "Hold for 2× speed", "Touch and hold the video", playback.holdSpeed) { scope.launch { context.setFlag(Flag.HOLD_SPEED, it) } }
-          SwitchRow(R.drawable.ic_forward, "Swipe to change channel", "Swipe sideways on video", playback.swipeChannels) { scope.launch { context.setFlag(Flag.SWIPE_CHANNELS, it) } }
+          SwitchRow(R.drawable.ic_swap, "Swipe to change channel", "Swipe sideways on video", playback.swipeChannels) { scope.launch { context.setFlag(Flag.SWIPE_CHANNELS, it) } }
           SwitchRow(R.drawable.ic_volume, "Volume gesture", "Swipe on the right side", playback.volumeGesture) { scope.launch { context.setFlag(Flag.VOLUME_GESTURE, it) } }
-          SwitchRow(R.drawable.ic_brightness, "Brightness gesture", "Swipe on the left side", playback.brightnessGesture) { scope.launch { context.setFlag(Flag.BRIGHTNESS_GESTURE, it) } }
+          SwitchRow(R.drawable.ic_sun, "Brightness gesture", "Swipe on the left side", playback.brightnessGesture) { scope.launch { context.setFlag(Flag.BRIGHTNESS_GESTURE, it) } }
         }
 
-        SettingsSection.PLAYLISTS -> Group(null) {
-          SwitchRow(R.drawable.ic_list, "Show URL", "Under providers and channels", lists.showUrl) { scope.launch { context.setFlag(Flag.SHOW_URL, it) } }
-          SwitchRow(R.drawable.ic_grid, "Hide images", "Text only", lists.hideChannelImage) { scope.launch { context.setFlag(Flag.HIDE_IMAGE, it) } }
-          SwitchRow(R.drawable.ic_refresh, "Playlist cache", "Skip reloading", lists.playlistCache) { scope.launch { context.setFlag(Flag.PLAYLIST_CACHE, it) } }
-          SwitchRow(R.drawable.ic_home, "Logo cache", "Keep logos offline", lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
-          SwitchRow(R.drawable.ic_home, "Provider logos", "Keep logos offline", lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
-          SwitchRow(R.drawable.ic_list, "Merge duplicates", "Show each channel once", merge) { scope.launch { context.setMergeDuplicates(it) } }
-          SwitchRow(R.drawable.ic_list, "Hide blank channels", "Skip empty entries", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
+        SettingsSection.PLAYLISTS -> {
+          Group("Channels") {
+            SwitchRow(R.drawable.ic_merge, "Merge duplicates", "Show each channel once", merge) { scope.launch { context.setMergeDuplicates(it) } }
+            SwitchRow(R.drawable.ic_hide, "Hide blank channels", "Skip empty entries", lists.hideNoUrl) { scope.launch { context.setFlag(Flag.HIDE_NO_URL, it) } }
+          }
+          Group("Cache") {
+            SwitchRow(R.drawable.ic_cache, "Playlist cache", "Skip reloading", lists.playlistCache) { scope.launch { context.setFlag(Flag.PLAYLIST_CACHE, it) } }
+            SwitchRow(R.drawable.ic_image, "Provider logo cache", "Keep provider logos offline", lists.providerLogoCache) { scope.launch { context.setFlag(Flag.PROVIDER_LOGO_CACHE, it) } }
+            SwitchRow(R.drawable.ic_image, "Channel logo cache", "Keep channel logos offline", lists.logoCache) { scope.launch { context.setFlag(Flag.LOGO_CACHE, it) } }
+          }
         }
 
         SettingsSection.ADVANCED -> Group(null) {
           DialogRow(R.drawable.ic_decoder, "Select decoder", DecoderMode.entries, decoder, { it.label }) { scope.launch { context.setDecoderMode(it) } }
           if (DeviceCapabilities.supportsTunneling) {
-            SwitchRow(R.drawable.ic_decoder, "Tunneling", "Smoother HDR and sync", tunneling) { scope.launch { context.setTunneledPlayback(it) } }
+            SwitchRow(R.drawable.ic_tunnel, "Tunneling", "Smoother HDR and sync", tunneling) { scope.launch { context.setTunneledPlayback(it) } }
           }
-          SwitchRow(R.drawable.ic_aspect, "Frame rate match", "Match screen to video", playback.frameRateCheck) { scope.launch { context.setFlag(Flag.FRAME_RATE_CHECK, it) } }
+          SwitchRow(R.drawable.ic_framerate, "Frame rate match", "Match screen to video", playback.frameRateCheck) { scope.launch { context.setFlag(Flag.FRAME_RATE_CHECK, it) } }
           if (DeviceCapabilities.dolbyAudioFormats.isNotEmpty()) {
-            SwitchRow(R.drawable.ic_volume, "Phone Dolby decoder", "For Dolby Atmos", phoneDolby) { scope.launch { context.setPhoneDolbyDecoder(it) } }
+            SwitchRow(R.drawable.ic_speaker, "Phone Dolby decoder", "For Dolby Atmos", phoneDolby) { scope.launch { context.setPhoneDolbyDecoder(it) } }
           }
         }
 
         SettingsSection.PARENTAL -> Group(null) {
           if (!lock.pinSet) {
-            ActionRow(R.drawable.ic_lock, "Set a PIN", "Lock groups from a playlist") { lockStep = LockStep.NEW }
+            ActionRow(R.drawable.ic_pin, "Set a PIN", "Lock groups from a playlist") { lockStep = LockStep.NEW }
           } else {
-            ActionRow(R.drawable.ic_lock, "Change PIN", null) { lockStep = LockStep.CHECK_CHANGE }
-            ActionRow(R.drawable.ic_lock, "Remove PIN", "Unlock all groups") { lockStep = LockStep.CHECK_REMOVE }
+            ActionRow(R.drawable.ic_edit, "Change PIN", null) { lockStep = LockStep.CHECK_CHANGE }
+            ActionRow(R.drawable.ic_delete, "Remove PIN", "Unlock all groups") { lockStep = LockStep.CHECK_REMOVE }
             if (lockOpen) {
               ActionRow(R.drawable.ic_lock, "Lock now", "Hide locked groups") { ParentalLock.lockNow() }
             }
@@ -257,15 +274,15 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
         }
 
         SettingsSection.BACKUP -> Group(null) {
-          ActionRow(R.drawable.ic_list, "Export providers", "Save to a file") {
+          ActionRow(R.drawable.ic_export, "Export providers", "Save to a file") {
             exportBackup()
           }
-          ActionRow(R.drawable.ic_refresh, "Import providers", "Load from a file") { importBackup() }
+          ActionRow(R.drawable.ic_import, "Import providers", "Load from a file") { importBackup() }
         }
 
         SettingsSection.UPDATES -> Group(null) {
           ActionRow(
-            R.drawable.ic_info, "Notifications",
+            R.drawable.ic_bell, "Notifications",
             if (notifications) "Allowed" else "Off",
           ) {
             context.startActivity(
@@ -275,13 +292,22 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
             )
           }
           ActionRow(
-            R.drawable.ic_refresh, "Battery usage",
+            R.drawable.ic_battery, "Battery usage",
             if (unrestricted) "Unrestricted" else "Restricted",
           ) { requestBatteryUnrestricted(context) }
         }
 
-        SettingsSection.ABOUT -> Group(null) {
-          InfoPage.entries.forEach { page -> ActionRow(R.drawable.ic_info, page.title, if (page == InfoPage.ABOUT) appVersion(context) else null) { onInfo(page) } }
+        SettingsSection.ABOUT -> {
+          val links = LocalUriHandler.current
+          AboutHeader()
+          Group("Project") {
+            ActionRow(R.drawable.ic_stream, "Website and source code", null) { links.openUri(context.getString(R.string.project_url)) }
+            ActionRow(R.drawable.ic_edit, "Report a problem", null) { links.openUri(context.getString(R.string.issues_url)) }
+            ActionRow(R.drawable.ic_home, "Developer", null) { links.openUri(context.getString(R.string.developer_url)) }
+          }
+          Group("Policies and licences") {
+            InfoPage.entries.forEach { page -> ActionRow(infoIcon(page), page.title, null) { onInfo(page) } }
+          }
         }
       }
       }
@@ -327,7 +353,7 @@ private fun IconBadge(@DrawableRes icon: Int) {
 }
 
 @Composable
-private fun Group(title: String?, content: @Composable ColumnScope.() -> Unit) {
+private fun Group(title: String?, content: @Composable () -> Unit) {
   Column(Modifier.padding(horizontal = 16.dp)) {
     if (title != null) {
       Text(
@@ -337,9 +363,7 @@ private fun Group(title: String?, content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp),
       )
     }
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-      Column(Modifier.padding(vertical = 4.dp), content = content)
-    }
+    GroupedColumn(content = content)
   }
 }
 
@@ -454,7 +478,7 @@ private fun <T> DialogRow(
 private fun SkipRow(seconds: Int, onSelect: (Int) -> Unit) {
   var open by rememberSaveable { mutableStateOf(false) }
   val presets = listOf(5, 10, 15, 20, 25, 30)
-  RowBase(R.drawable.ic_forward, "Fast forward and rewind", "$seconds seconds", Modifier.clickable { open = true })
+  RowBase(R.drawable.ic_rewind, "Fast forward and rewind", "$seconds seconds", Modifier.clickable { open = true })
   if (open) {
     var isCustom by rememberSaveable { mutableStateOf(seconds !in presets) }
     var custom by rememberSaveable { mutableStateOf(if (seconds in presets) "" else seconds.toString()) }
@@ -508,7 +532,7 @@ private fun AutoRetryRow(seconds: Int, onSelect: (Int) -> Unit) {
   var open by rememberSaveable { mutableStateOf(false) }
   val presets = listOf(0, 5, 10, 15, 20)
   fun name(value: Int) = if (value == 0) "Off" else "$value seconds"
-  RowBase(R.drawable.ic_refresh, "Auto retry", name(seconds), Modifier.clickable { open = true })
+  RowBase(R.drawable.ic_retry, "Auto retry", name(seconds), Modifier.clickable { open = true })
   if (open) {
     var isCustom by rememberSaveable { mutableStateOf(seconds !in presets) }
     var custom by rememberSaveable { mutableStateOf(if (seconds in presets) "" else seconds.toString()) }
@@ -569,7 +593,7 @@ internal fun AccentPicker(selected: AccentScheme, onSelect: (AccentScheme) -> Un
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-      IconBadge(R.drawable.ic_brightness)
+      IconBadge(R.drawable.ic_palette)
       Text("Colour scheme", style = MaterialTheme.typography.bodyLarge)
     }
     AccentScheme.entries.chunked(4).forEach { line ->
@@ -607,4 +631,11 @@ internal fun AccentPicker(selected: AccentScheme, onSelect: (AccentScheme) -> Un
       }
     }
   }
+}
+
+private fun infoIcon(page: InfoPage): Int = when (page) {
+  InfoPage.DISCLAIMER -> R.drawable.ic_doc
+  InfoPage.PRIVACY -> R.drawable.ic_shield
+  InfoPage.LICENCE -> R.drawable.ic_scale
+  InfoPage.LIBRARIES -> R.drawable.ic_code
 }

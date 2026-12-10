@@ -97,7 +97,7 @@ private class Loaded(val channel: Channel?, val proxy: np.com.sunilpr.nil.data.P
 private class Setup(val tunneling: Boolean, val phoneDolby: Boolean, val aspect: AspectMode, val orientation: OrientationLock, val decoder: DecoderMode, val buffer: BufferSize, val ambient: Boolean, val boost: Boolean, val background: Boolean, val options: PlaybackOptions)
 
 @Composable
-fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
+fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null, sampleProxy: np.com.sunilpr.nil.data.ProxyConfig? = null) {
   val context = LocalContext.current
   val repository = remember { (context.applicationContext as NilApp).repository }
   val scope = rememberCoroutineScope()
@@ -110,7 +110,7 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null) {
 
   val loaded by produceState<Loaded?>(null, currentId) {
     val found = sample ?: repository.getChannel(currentId)
-    val proxy = if (found != null && found.providerId > 0) repository.getProvider(found.providerId)?.proxyConfig() else null
+    val proxy = if (sampleProxy != null) sampleProxy else if (found != null && found.providerId > 0) repository.getProvider(found.providerId)?.proxyConfig() else null
     value = Loaded(found, proxy)
   }
   val accent by produceState<np.com.sunilpr.nil.data.AccentScheme?>(null) { value = context.accentScheme().first() }

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
 
@@ -32,6 +33,33 @@ fun Context.channelGrid() = dataStore.data.map { it[channelGridKey] ?: false }
 
 suspend fun Context.setChannelGrid(grid: Boolean) {
   dataStore.edit { it[channelGridKey] = grid }
+}
+
+private val channelSortKey = booleanPreferencesKey("channels_sort_group")
+
+fun Context.channelSortByGroup() = dataStore.data.map { it[channelSortKey] ?: false }
+
+suspend fun Context.setChannelSortByGroup(byGroup: Boolean) {
+  dataStore.edit { it[channelSortKey] = byGroup }
+}
+
+private val recentSearchesKey = stringPreferencesKey("recent_searches")
+
+fun Context.recentSearches() = dataStore.data.map { prefs ->
+  prefs[recentSearchesKey].orEmpty().split('\n').filter { it.isNotBlank() }
+}
+
+suspend fun Context.addRecentSearch(query: String) {
+  val clean = query.trim().replace('\n', ' ')
+  if (clean.length < 2) return
+  dataStore.edit { prefs ->
+    val others = prefs[recentSearchesKey].orEmpty().split('\n').filter { it.isNotBlank() && !it.equals(clean, ignoreCase = true) }
+    prefs[recentSearchesKey] = (listOf(clean) + others).take(10).joinToString("\n")
+  }
+}
+
+suspend fun Context.clearRecentSearches() {
+  dataStore.edit { it.remove(recentSearchesKey) }
 }
 
 private val tunnelingKey = booleanPreferencesKey("tunneled_playback")
@@ -318,4 +346,18 @@ fun Context.acceptedPolicyVersion() = dataStore.data.map { it[policyVersionKey] 
 
 suspend fun Context.setAcceptedPolicyVersion(version: Int) {
   dataStore.edit { it[policyVersionKey] = version }
+}
+
+private val hiddenProvidersKey = stringSetPreferencesKey("hidden_providers")
+
+fun Context.hiddenProviders() = dataStore.data.map { prefs ->
+  (prefs[hiddenProvidersKey] ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet()
+}
+
+suspend fun Context.setProviderHidden(id: Long, hidden: Boolean) {
+  dataStore.edit { prefs ->
+    val current = prefs[hiddenProvidersKey] ?: emptySet()
+    val next = if (hidden) current + id.toString() else current - id.toString()
+    if (next.isEmpty()) prefs.remove(hiddenProvidersKey) else prefs[hiddenProvidersKey] = next
+  }
 }

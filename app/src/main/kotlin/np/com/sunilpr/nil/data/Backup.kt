@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -27,7 +29,20 @@ class BackupResult(val restored: Int, val duplicates: Int, val failed: Int) {
   }
 }
 
+sealed interface RestoreState {
+  data object Idle : RestoreState
+  data class Running(val done: Int, val total: Int) : RestoreState
+  data class Finished(val message: String, val success: Boolean) : RestoreState
+}
+
 object Backup {
+  private val restoreState = MutableStateFlow<RestoreState>(RestoreState.Idle)
+  val state: StateFlow<RestoreState> get() = restoreState
+
+  fun begin() { restoreState.value = RestoreState.Running(0, 0) }
+  fun finish(message: String, success: Boolean) { restoreState.value = RestoreState.Finished(message, success) }
+  fun clear() { restoreState.value = RestoreState.Idle }
+
   private const val PARALLEL_LOADS = 4
   private const val LOAD_TIMEOUT_MS = 45_000L
 
@@ -115,12 +130,16 @@ object Backup {
       )
     }
 
+    val total = pending.size
+    var finished = 0
+    restoreState.value = RestoreState.Running(0, total)
+    RestoreNotifier.progress(context, 0, total)
     val permits = Semaphore(PARALLEL_LOADS)
     val loaded = coroutineScope {
       pending.map { (_, provider) ->
         async {
           permits.withPermit {
-            try {
+            val result = try {
               withTimeout(LOAD_TIMEOUT_MS) { PlaylistLoader.load(context, provider) }
             } catch (_: TimeoutCancellationException) {
               null
@@ -129,6 +148,10 @@ object Backup {
             } catch (_: Exception) {
               null
             }
+            val done = synchronized(permits) { ++finished }
+            restoreState.value = RestoreState.Running(done, total)
+            RestoreNotifier.progress(context, done, total)
+            result
           }
         }
       }.awaitAll()

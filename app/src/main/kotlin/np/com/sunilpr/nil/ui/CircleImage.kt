@@ -3,6 +3,10 @@ package np.com.sunilpr.nil.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -17,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -27,7 +32,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 
 @Composable
-fun CircleImage(rawModel: String?, @DrawableRes fallback: Int, modifier: Modifier = Modifier, ambient: Boolean = true, providerLogo: Boolean = false, tile: Color? = null, tint: Color? = null) {
+fun CircleImage(rawModel: String?, @DrawableRes fallback: Int, modifier: Modifier = Modifier, ambient: Boolean = true, providerLogo: Boolean = false, tile: Color? = null, tint: Color? = null, shape: Shape = CircleShape, initials: String? = null) {
   val options = LocalListOptions.current
   val model = if (!providerLogo && options.hideChannelImage) null else rawModel
   val policy = if (if (providerLogo) options.providerLogoCache else options.logoCache) CachePolicy.ENABLED else CachePolicy.DISABLED
@@ -37,7 +42,7 @@ fun CircleImage(rawModel: String?, @DrawableRes fallback: Int, modifier: Modifie
   val context = LocalContext.current
   val tiny = remember(model, policy) { if (hasImage) ImageRequest.Builder(context).data(model).size(8).allowHardware(false).diskCachePolicy(policy).build() else null }
   val full = remember(model, policy) { if (hasImage) ImageRequest.Builder(context).data(model).diskCachePolicy(policy).build() else null }
-  Box(modifier.clip(CircleShape).background(tile ?: MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+  Box(modifier.clip(shape).background(tile ?: MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
     if (ambient) {
       Box(
         Modifier.fillMaxSize().background(
@@ -59,10 +64,23 @@ fun CircleImage(rawModel: String?, @DrawableRes fallback: Int, modifier: Modifie
       }
     }
     if (!loaded) {
-      Icon(painterResource(fallback), null, Modifier.fillMaxSize(0.55f), tint = tint ?: MaterialTheme.colorScheme.primary)
+      if (initials != null) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Text(
+            initials,
+            color = tint ?: MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+            fontSize = (maxWidth.value * (if (initials.length > 1) 0.34f else 0.45f)).sp,
+            maxLines = 1,
+            softWrap = false,
+          )
+        }
+      } else {
+        Icon(painterResource(fallback), null, Modifier.fillMaxSize(0.55f), tint = tint ?: MaterialTheme.colorScheme.primary)
+      }
     }
     if (hasImage) {
-      Box(Modifier.fillMaxSize(if (ambient) 0.84f else 1f).clip(CircleShape)) {
+      Box(Modifier.fillMaxSize(if (ambient) 0.84f else 1f).clip(shape)) {
         AsyncImage(
           model = full,
           contentDescription = null,

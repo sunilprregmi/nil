@@ -45,9 +45,9 @@ interface ChannelDao {
             WHERE providerId = :providerId AND (:group IS NULL OR `group` = :group)
             GROUP BY name, streamUrl
         ))
-        ORDER BY id"""
+        ORDER BY CASE WHEN :byGroup = 1 THEN `group` ELSE '' END, id"""
     )
-    fun page(providerId: Long, group: String?, search: String, favouritesOnly: Boolean, merge: Boolean): PagingSource<Int, Channel>
+    fun page(providerId: Long, group: String?, search: String, favouritesOnly: Boolean, merge: Boolean, byGroup: Boolean): PagingSource<Int, Channel>
 
     @Query(
         """SELECT c.* FROM channels c
@@ -67,6 +67,17 @@ interface ChannelDao {
         ORDER BY r.playedAt DESC"""
     )
     fun observeRecentChannels(providerId: Long): Flow<List<ChannelHit>>
+
+    @Query(
+        """SELECT c.id, c.providerId, c.name, c.logoUrl, c.streamUrl, c.isFavourite, c.`group` FROM channels c
+        JOIN recents r ON r.providerId = c.providerId AND r.name = c.name AND r.streamUrl = c.streamUrl
+        WHERE c.id IN (SELECT MIN(id) FROM channels GROUP BY providerId, name, streamUrl)
+        ORDER BY r.playedAt DESC LIMIT :limit"""
+    )
+    fun observeRecentAll(limit: Int): Flow<List<ChannelHit>>
+
+    @Query("SELECT id, providerId, name, logoUrl, streamUrl, isFavourite, `group` FROM channels WHERE isFavourite = 1 ORDER BY name COLLATE NOCASE LIMIT :limit")
+    fun observeFavouriteHits(limit: Int): Flow<List<ChannelHit>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM recents WHERE providerId = :providerId)")
     fun observeHasRecents(providerId: Long): Flow<Boolean>

@@ -3,6 +3,10 @@
 package np.com.sunilpr.nil.ui.channels
 
 import android.app.Application
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
@@ -10,7 +14,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,7 +36,9 @@ import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.LockState
 import np.com.sunilpr.nil.data.ParentalLock
 import np.com.sunilpr.nil.data.channelGrid
+import np.com.sunilpr.nil.data.channelSortByGroup
 import np.com.sunilpr.nil.data.setChannelGrid
+import np.com.sunilpr.nil.data.setChannelSortByGroup
 import np.com.sunilpr.nil.data.setGroupLocked
 import np.com.sunilpr.nil.data.unlockWithPin
 import np.com.sunilpr.nil.ui.GroupLockDialog
@@ -38,6 +46,7 @@ import np.com.sunilpr.nil.ui.NewPinDialog
 import np.com.sunilpr.nil.ui.PinDialog
 import np.com.sunilpr.nil.ui.ReachableTopBar
 import np.com.sunilpr.nil.ui.ScrollingText
+import np.com.sunilpr.nil.ui.SearchField
 import np.com.sunilpr.nil.ui.reachHandle
 import np.com.sunilpr.nil.ui.reachableScroll
 
@@ -45,7 +54,7 @@ import np.com.sunilpr.nil.ui.reachableScroll
 fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit) {
   val application = LocalContext.current.applicationContext as Application
   val viewModel = viewModel { ChannelsViewModel(application, providerId) }
-  val channels = viewModel.channels.collectAsLazyPagingItems()
+  val rows = viewModel.rows.collectAsLazyPagingItems()
   val filters by viewModel.filters.collectAsStateWithLifecycle()
   val groups by remember { viewModel.groups }.collectAsStateWithLifecycle(emptyList())
   val allGroups by remember { viewModel.allGroups }.collectAsStateWithLifecycle(emptyList())
@@ -65,7 +74,19 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
   val snackbar = remember { SnackbarHostState() }
   val appContext = LocalContext.current.applicationContext
   val grid by remember { appContext.channelGrid() }.collectAsStateWithLifecycle(false)
+  val byGroup by remember { appContext.channelSortByGroup() }.collectAsStateWithLifecycle(false)
   val scope = rememberCoroutineScope()
+  var more by remember { mutableStateOf(false) }
+  val gridState = rememberLazyGridState()
+  val showTop by remember { derivedStateOf { gridState.firstVisibleItemIndex > 12 } }
+  val scrollKey = "${filters.group}|${filters.favouritesOnly}|${filters.recentOnly}|${filters.search}|$byGroup"
+  var lastScrollKey by rememberSaveable { mutableStateOf(scrollKey) }
+  LaunchedEffect(scrollKey) {
+    if (lastScrollKey != scrollKey) {
+      gridState.scrollToItem(0)
+      lastScrollKey = scrollKey
+    }
+  }
 
   LaunchedEffect(error) {
     error?.let {
@@ -103,18 +124,10 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), "Back") }
         },
         actions = {
-          IconButton(onClick = {
-            when {
-              !lockState.pinSet -> setPin = true
-              !unlocked -> askUnlock = true
-              else -> manage = true
-            }
-          }) {
-            Icon(
-              painterResource(R.drawable.ic_lock),
-              if (lockState.pinSet && !unlocked) "Unlock groups" else "Parental lock",
-              tint = if (lockState.pinSet && unlocked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-            )
+          if (refreshing) {
+            Box(Modifier.size(48.dp), Alignment.Center) { LoadingIndicator(Modifier.size(28.dp)) }
+          } else {
+            IconButton(onClick = viewModel::refresh) { Icon(painterResource(R.drawable.ic_refresh), "Refresh channels") }
           }
           IconButton(onClick = { scope.launch { appContext.setChannelGrid(!grid) } }) {
             Icon(
@@ -122,10 +135,48 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
               if (grid) "Show as list" else "Show as grid",
             )
           }
-          if (refreshing) {
-            Box(Modifier.size(48.dp), Alignment.Center) { LoadingIndicator(Modifier.size(28.dp)) }
-          } else {
-            IconButton(onClick = viewModel::refresh) { Icon(painterResource(R.drawable.ic_refresh), "Refresh channels") }
+          Box {
+            IconButton(onClick = { more = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
+            DropdownMenuPopup(expanded = more, onDismissRequest = { more = false }) {
+              DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2)) {
+                DropdownMenuItem(
+                  text = { Text(if (byGroup) "Sort by playlist order" else "Sort by group") },
+                  onClick = { more = false; scope.launch { appContext.setChannelSortByGroup(!byGroup) } },
+                  shape = MenuDefaults.itemShape(0, 1).shape,
+                  leadingIcon = { Icon(painterResource(R.drawable.ic_list), null) },
+                )
+              }
+              Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+              DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
+                DropdownMenuItem(
+                  text = {
+                    Text(
+                      when {
+                        !lockState.pinSet -> "Set up parental lock"
+                        !unlocked -> "Unlock groups"
+                        else -> "Parental lock"
+                      },
+                    )
+                  },
+                  onClick = {
+                    more = false
+                    when {
+                      !lockState.pinSet -> setPin = true
+                      !unlocked -> askUnlock = true
+                      else -> manage = true
+                    }
+                  },
+                  shape = MenuDefaults.itemShape(0, 1).shape,
+                  leadingIcon = {
+                    Icon(
+                      painterResource(R.drawable.ic_lock),
+                      null,
+                      tint = if (lockState.pinSet && unlocked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    )
+                  },
+                )
+              }
+            }
           }
         },
       )
@@ -134,16 +185,11 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
   ) { padding ->
     Column(Modifier.fillMaxSize().padding(padding)) {
       Column(Modifier.reachHandle(scroll)) {
-        OutlinedTextField(
+        SearchField(
           value = filters.search,
           onValueChange = viewModel::setSearch,
-          placeholder = { Text("Search channels") },
-          singleLine = true,
-          shape = MaterialTheme.shapes.extraLarge,
-          trailingIcon = if (filters.search.isEmpty()) null else {
-            { TextButton(onClick = { viewModel.setSearch("") }) { Text("Clear") } }
-          },
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+          placeholder = "Search channels",
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
         LazyRow(
           contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -202,29 +248,6 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
 
       }
 
-      val list: @Composable () -> Unit = {
-        val empty = channels.itemCount == 0 && channels.loadState.refresh is LoadState.NotLoading
-
-        LazyVerticalGrid(
-          columns = GridCells.Fixed(if (grid) 3 else 2),
-          modifier = Modifier.fillMaxSize(),
-          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 4.dp),
-        ) {
-          items(channels.itemCount, key = channels.itemKey { it.id }) { index ->
-            channels[index]?.let { channel ->
-              ChannelItem(channel.name, channel.logoUrl, channel.isFavourite, grid, { onPlay(channel.id) }, { viewModel.toggleFavourite(channel) }, streamUrl = channel.streamUrl)
-            }
-          }
-
-          if (empty) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-              Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { Text("No channels found") }
-            }
-          }
-        }
-      }
       askPinFor?.let { target ->
         PinDialog(
           title = "Enter PIN",
@@ -269,7 +292,66 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
         )
       }
       if (manage) GroupLockDialog(providerId, allGroups, lockState, onDismiss = { manage = false })
-      list()
+      Box(Modifier.fillMaxWidth().weight(1f)) {
+        val empty = rows.itemCount == 0 && rows.loadState.refresh is LoadState.NotLoading
+        LazyVerticalGrid(
+          columns = GridCells.Fixed(if (grid) 3 else 2),
+          state = gridState,
+          modifier = Modifier.fillMaxSize(),
+          contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 8.dp),
+        ) {
+          items(
+            count = rows.itemCount,
+            key = rows.itemKey { it.key },
+            span = { index -> if (rows.peek(index) is ChannelRow.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+          ) { index ->
+            when (val row = rows[index]) {
+              is ChannelRow.Header -> Text(
+                row.group,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp),
+              )
+              is ChannelRow.Item -> {
+                val channel = row.channel
+                ChannelItem(
+                  channel.name,
+                  channel.logoUrl,
+                  channel.isFavourite,
+                  grid,
+                  { onPlay(channel.id) },
+                  { viewModel.toggleFavourite(channel) },
+                  streamUrl = channel.streamUrl,
+                  group = null,
+                  swipe = !grid,
+                  compact = !grid,
+                )
+              }
+              null -> Unit
+            }
+          }
+
+          if (empty) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+              Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { Text("No channels found") }
+            }
+          }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+          visible = showTop,
+          modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+          enter = fadeIn() + scaleIn(),
+          exit = fadeOut() + scaleOut(),
+        ) {
+          SmallFloatingActionButton(onClick = { scope.launch { gridState.animateScrollToItem(0) } }) {
+            Icon(painterResource(R.drawable.ic_arrow_up), "Scroll to top")
+          }
+        }
+      }
     }
   }
 }

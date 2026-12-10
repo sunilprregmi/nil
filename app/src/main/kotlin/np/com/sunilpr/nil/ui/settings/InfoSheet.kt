@@ -3,7 +3,17 @@
 package np.com.sunilpr.nil.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import np.com.sunilpr.nil.R
 
 enum class InfoPage(val title: String) {
-  ABOUT("About"),
   DISCLAIMER("Usage policy"),
   PRIVACY("Privacy policy"),
   LICENCE("Licence (GPL-3.0)"),
@@ -39,7 +48,6 @@ enum class InfoPage(val title: String) {
 fun InfoPageScreen(page: InfoPage, onBack: () -> Unit) {
   val context = LocalContext.current
   val paragraphs: List<String> = when (page) {
-    InfoPage.ABOUT -> emptyList()
     InfoPage.DISCLAIMER -> stringArrayResource(R.array.usage_policy).toList() + stringArrayResource(R.array.disclaimer).toList()
     InfoPage.LIBRARIES -> emptyList()
     InfoPage.PRIVACY -> stringArrayResource(R.array.privacy_policy).toList()
@@ -67,54 +75,6 @@ fun InfoPageScreen(page: InfoPage, onBack: () -> Unit) {
       verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
       when (page) {
-        InfoPage.ABOUT -> {
-          item {
-            Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-              HeroBadge(R.drawable.ic_play, MaterialShapes.Cookie9Sided.toShape(), size = 120.dp)
-              Text("Nil Player", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
-              Text(
-                "Version ${appVersion(context)}",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-              Text(
-                "By Sunil Prasad Regmi",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
-          val actions = listOf(
-            Triple(R.drawable.ic_stream, "Website and source code", context.getString(R.string.project_url)),
-            Triple(R.drawable.ic_edit, "Report a problem", context.getString(R.string.issues_url)),
-            Triple(R.drawable.ic_home, "Developer", context.getString(R.string.developer_url)),
-          )
-          itemsIndexed(actions) { i, (icon, title, url) ->
-            GroupedItem(i, actions.size, Modifier.fillMaxWidth(), onClick = { links.openUri(url) }) {
-              Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                RoundIcon(icon, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Icon(painterResource(R.drawable.ic_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-            }
-          }
-          item { Spacer(Modifier.height(14.dp)) }
-          val email = context.getString(R.string.contact_email)
-          val notes = listOfNotNull(
-            "A free, ad-free player for your own M3U playlists.",
-            "Free software under the GNU General Public License, version 3 or later. No warranty.",
-            email.takeIf { it.isNotBlank() }?.let { "Contact: $it" },
-          )
-          itemsIndexed(notes) { i, text ->
-            GroupedItem(i, notes.size, Modifier.fillMaxWidth()) {
-              Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(20.dp))
-            }
-          }
-        }
         InfoPage.LIBRARIES -> {
           val credits = Credits.all
           itemsIndexed(credits, key = { _, credit -> credit.name }) { i, credit ->
@@ -158,4 +118,67 @@ fun appVersion(context: android.content.Context): String = try {
   "${info.versionName} (${info.longVersionCode})"
 } catch (_: Exception) {
   "unknown"
+}
+
+@Composable
+fun AboutHeader() {
+  val context = LocalContext.current
+  val background = colorResource(R.color.icon_bg)
+  val foreground = colorResource(R.color.icon_fg)
+  Surface(
+    shape = RoundedCornerShape(28.dp),
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+  ) {
+    Column(
+      Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Canvas(Modifier.size(104.dp).clip(RoundedCornerShape(34.dp))) {
+        drawRect(background)
+        val unit = size.width / 108f
+        val triangle = Path().apply {
+          moveTo(42f * unit, 34f * unit)
+          lineTo(76f * unit, 54f * unit)
+          lineTo(42f * unit, 74f * unit)
+          close()
+        }
+        drawPath(triangle, foreground)
+      }
+      Spacer(Modifier.height(24.dp))
+      Text("Nil Player", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+      Spacer(Modifier.height(6.dp))
+      Text(
+        "Free player for your own M3U playlists",
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+      )
+      Spacer(Modifier.height(20.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+          Text(
+            appVersion(context),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+          )
+        }
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.tertiaryContainer) {
+          Text(
+            "GPL-3.0",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+          )
+        }
+      }
+      Spacer(Modifier.height(24.dp))
+      HorizontalDivider(Modifier.fillMaxWidth(0.5f), color = MaterialTheme.colorScheme.outlineVariant)
+      Spacer(Modifier.height(20.dp))
+      Text("Created by", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Spacer(Modifier.height(2.dp))
+      Text("Sunil Prasad Regmi", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    }
+  }
 }

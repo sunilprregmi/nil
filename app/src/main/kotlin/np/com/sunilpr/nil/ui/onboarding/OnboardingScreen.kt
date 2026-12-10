@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -23,6 +24,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -30,16 +32,16 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -63,11 +65,15 @@ import kotlin.math.sin
 import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.AccentScheme
+import np.com.sunilpr.nil.data.Backup
+import np.com.sunilpr.nil.data.RestoreState
 import np.com.sunilpr.nil.data.POLICY_VERSION
 import np.com.sunilpr.nil.data.ThemeMode
 import np.com.sunilpr.nil.data.accentScheme
 import np.com.sunilpr.nil.data.amoledBlack
+import np.com.sunilpr.nil.data.hideHomeAddProvider
 import np.com.sunilpr.nil.data.setAccentScheme
+import np.com.sunilpr.nil.data.setHideHomeAddProvider
 import np.com.sunilpr.nil.data.setAcceptedPolicyVersion
 import np.com.sunilpr.nil.data.setAmoledBlack
 import np.com.sunilpr.nil.data.setAskedBattery
@@ -80,8 +86,6 @@ import np.com.sunilpr.nil.ui.rememberBackupFileImporter
 import np.com.sunilpr.nil.ui.requestBatteryUnrestricted
 import np.com.sunilpr.nil.ui.settings.AccentPicker
 import np.com.sunilpr.nil.ui.settings.GroupedItem
-import np.com.sunilpr.nil.ui.settings.HeroBadge
-import np.com.sunilpr.nil.ui.settings.RoundIcon
 import np.com.sunilpr.nil.ui.settings.InfoPage
 import np.com.sunilpr.nil.ui.settings.InfoPageScreen
 
@@ -109,8 +113,9 @@ fun OnboardingScreen() {
   BackHandler(enabled = index > 0) { if (!restoring) go(index - 1) }
 
   Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    val phase by animateFloatAsState(index.toFloat(), spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow), label = "backdrop")
+    WelcomeBackdrop(phase, if (step == Step.WELCOME) 1f else 0.55f)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-      StepDots(index, steps.size, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp, bottom = 4.dp))
       AnimatedContent(
         targetState = index,
         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -155,7 +160,7 @@ fun OnboardingScreen() {
         ) {
           Text(
             when (step) {
-              Step.WELCOME -> "Start"
+              Step.WELCOME -> "Get started"
               Step.POLICY -> "Agree"
               Step.RESTORE -> if (restoreMessage == null) "Skip" else "Next"
               Step.LOOK -> "Next"
@@ -178,61 +183,65 @@ fun OnboardingScreen() {
 }
 
 @Composable
-private fun StepDots(current: Int, count: Int, modifier: Modifier = Modifier) {
-  Row(
-    modifier.semantics { contentDescription = "Step ${current + 1} of $count" },
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    repeat(count) { i ->
-      val width by animateDpAsState(
-        targetValue = if (i == current) 32.dp else 10.dp,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "dot width",
-      )
-      val color by animateColorAsState(
-        if (i <= current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        label = "dot colour",
-      )
-      Box(Modifier.height(10.dp).width(width).clip(CircleShape).background(color))
+private fun WelcomeBackdrop(phase: Float, strength: Float) {
+  val wave = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f * strength)
+  val arc = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f * strength)
+  Canvas(Modifier.fillMaxSize()) {
+    val stroke = Stroke(width = 2.dp.toPx())
+    val lobes = 12
+    val radius = size.width * 0.52f
+    val cx = size.width * (0.5f + 0.18f * sin(phase * 0.9f))
+    val cy = size.height * 0.02f
+    val path = Path()
+    val points = 360
+    for (i in 0..points) {
+      val t = i / points.toFloat() * 2f * PI.toFloat()
+      val r = radius * (1f - 0.05f + 0.05f * cos(lobes * t))
+      val x = cx + r * cos(t)
+      val y = cy + r * sin(t)
+      if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
+    path.close()
+    drawPath(path, wave, style = stroke)
+    val shift = size.width * 0.12f * sin(phase * 0.7f)
+    drawOval(arc, Offset(-size.width * 0.55f + shift, size.height * 0.29f), Size(size.width * 2.1f, size.height * 0.95f), style = stroke)
+    drawOval(arc, Offset(-size.width * 1.1f - shift, size.height * 0.80f), Size(size.width * 1.7f, size.height * 0.75f), style = stroke)
   }
 }
 
 @Composable
 private fun WizardPage(
   @DrawableRes icon: Int,
-  shape: Shape,
   title: String,
   subtitle: String?,
   content: @Composable ColumnScope.() -> Unit = {},
 ) {
-  Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+  BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    val minHeight = maxHeight
     Column(
       Modifier
         .widthIn(max = 560.dp)
         .fillMaxWidth()
-        .verticalScroll(rememberScrollState())
+        .verticalScroll(rememberScrollState(), reverseScrolling = true)
+        .heightIn(min = minHeight)
         .padding(horizontal = 24.dp, vertical = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.Bottom,
     ) {
-      HeroBadge(icon, shape, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp), size = 120.dp)
+      Icon(painterResource(icon), null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
       Text(
         title,
-        style = MaterialTheme.typography.headlineLarge,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Normal),
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
       )
       if (subtitle != null) {
         Text(
           subtitle,
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          textAlign = TextAlign.Center,
-          modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+          modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
       }
+      Spacer(Modifier.height(24.dp))
       Column(verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
     }
   }
@@ -240,7 +249,28 @@ private fun WizardPage(
 
 @Composable
 private fun WelcomePage() {
-  WizardPage(R.drawable.ic_play, MaterialShapes.Cookie9Sided.toShape(), "Nil Player", "Play your own M3U playlists.\nFree, no ads, no accounts.")
+  Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Bottom) {
+    Text(
+      "Welcome to\nNil Player",
+      style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Normal),
+      modifier = Modifier.padding(bottom = 32.dp),
+    )
+    WelcomeLine(R.drawable.ic_play, "Plays almost anything")
+    WelcomeLine(R.drawable.ic_lock, "Free, no ads, no accounts")
+    Spacer(Modifier.height(16.dp))
+  }
+}
+
+@Composable
+private fun WelcomeLine(@DrawableRes icon: Int, text: String) {
+  Row(
+    Modifier.fillMaxWidth().padding(vertical = 14.dp),
+    horizontalArrangement = Arrangement.spacedBy(24.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
+    Text(text, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal))
+  }
 }
 
 @Composable
@@ -261,7 +291,7 @@ private fun WizardRow(
       horizontalArrangement = Arrangement.spacedBy(16.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      RoundIcon(icon, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+      Icon(painterResource(icon), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
       Column(Modifier.weight(1f)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         if (summary != null) {
@@ -275,7 +305,7 @@ private fun WizardRow(
 
 @Composable
 private fun PolicyPage(accepted: Boolean, onAccepted: (Boolean) -> Unit, onOpen: (InfoPage) -> Unit) {
-  WizardPage(R.drawable.ic_lock, MaterialShapes.Clover4Leaf.toShape(), "Before you start", "Only add content you have the right to watch.") {
+  WizardPage(R.drawable.ic_lock, "Before you start", "Only add content you have the right to watch.") {
     val pages = listOf(
       Triple(R.drawable.ic_info, "Usage policy", InfoPage.DISCLAIMER),
       Triple(R.drawable.ic_lock, "Privacy policy", InfoPage.PRIVACY),
@@ -304,16 +334,27 @@ private fun PolicyPage(accepted: Boolean, onAccepted: (Boolean) -> Unit, onOpen:
 
 @Composable
 private fun RestorePage(restoring: Boolean, message: String?, onFile: () -> Unit) {
-  WizardPage(R.drawable.ic_paste, MaterialShapes.Sunny.toShape(), "Bring your providers", "Restore a backup file, or skip.") {
+  val context = LocalContext.current.applicationContext
+  val scope = rememberCoroutineScope()
+  val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
+  WizardPage(R.drawable.ic_paste, "Bring your providers", "Restore a backup file, or skip.") {
     WizardRow(R.drawable.ic_paste, "Restore from backup", "Choose a file", 0, 1, if (restoring) null else onFile)
     if (restoring) {
-      LoadingIndicator(Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp))
-      Text(
-        "Restoring…",
-        style = MaterialTheme.typography.bodyMedium,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-      )
+      val state by Backup.state.collectAsStateWithLifecycle()
+      val running = state as? RestoreState.Running
+      val target = if (running != null && running.total > 0) running.done / running.total.toFloat() else 0f
+      val progress by animateFloatAsState(target, tween(400), label = "restore progress")
+      Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          if (running != null && running.total > 0) "Restoring ${running.done} of ${running.total}" else "Reading backup",
+          style = MaterialTheme.typography.bodyLarge,
+        )
+        if (running != null && running.total > 0) {
+          LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        } else {
+          LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+        }
+      }
     } else if (message != null) {
       Surface(
         shape = MaterialTheme.shapes.extraLarge,
@@ -322,6 +363,16 @@ private fun RestorePage(restoring: Boolean, message: String?, onFile: () -> Unit
       ) {
         Text(message, Modifier.fillMaxWidth().padding(20.dp), style = MaterialTheme.typography.titleMedium)
       }
+      Spacer(Modifier.height(14.dp))
+      WizardRow(
+        R.drawable.ic_add,
+        "Hide add button",
+        "Use launcher shortcut instead",
+        0,
+        1,
+        { scope.launch { context.setHideHomeAddProvider(!hideAdd) } },
+        trailing = { Switch(checked = hideAdd, onCheckedChange = null) },
+      )
     }
   }
 }
@@ -333,7 +384,7 @@ private fun LookPage() {
   val theme by remember { context.themeMode() }.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
   val accent by remember { context.accentScheme() }.collectAsStateWithLifecycle(AccentScheme.MATERIAL_YOU)
   val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
-  WizardPage(R.drawable.ic_brightness, MaterialShapes.Flower.toShape(), "Pick a look", null) {
+  WizardPage(R.drawable.ic_brightness, "Pick a look", null) {
     GroupedItem(0, 3, Modifier.fillMaxWidth()) {
       Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Theme", style = MaterialTheme.typography.bodyLarge)
@@ -381,7 +432,7 @@ private fun AllowPage() {
   val unrestricted = remember(recheck) { batteryUnrestricted(context) }
   val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck++ }
 
-  WizardPage(R.drawable.ic_refresh, MaterialShapes.Cookie6Sided.toShape(), "Stay up to date", "Optional. Keeps playlists fresh in the background.") {
+  WizardPage(R.drawable.ic_refresh, "Stay up to date", "Optional. Keeps playlists fresh in the background.") {
     WizardRow(R.drawable.ic_info, "Notifications", "Playback controls and update alerts", 0, 2, null) {
       AllowAction(notifications) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }

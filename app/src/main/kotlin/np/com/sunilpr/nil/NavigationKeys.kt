@@ -20,4 +20,4 @@ import kotlinx.serialization.Serializable
 @Serializable data class InfoScreen(val page: String) : NavKey
 @Serializable data object Samples : NavKey
 @Serializable data object SingleStream : NavKey
-@Serializable data class SamplePlayer(val name: String, val url: String, val drmType: String? = null, val drmLicense: String? = null, val headers: Map<String, String> = emptyMap(), val group: String = "Samples") : NavKey
+@Serializable data class SamplePlayer(val name: String, val url: String, val drmType: String? = null, val drmLicense: String? = null, val headers: Map<String, String> = emptyMap(), val group: String = "Samples", val proxyType: String? = null, val proxyHost: String? = null, val proxyPort: Int = 0, val proxyUser: String? = null, val proxyPass: String? = null) : NavKey

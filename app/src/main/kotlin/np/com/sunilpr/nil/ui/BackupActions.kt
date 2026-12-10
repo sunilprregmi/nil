@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import np.com.sunilpr.nil.NilApp
 import np.com.sunilpr.nil.data.Backup
 import np.com.sunilpr.nil.data.ImportException
+import np.com.sunilpr.nil.data.RestoreNotifier
 
 @Composable
 fun rememberBackupFileImporter(onBusy: (Boolean) -> Unit = {}, onDone: (String) -> Unit = {}): () -> Unit {
@@ -18,16 +19,27 @@ fun rememberBackupFileImporter(onBusy: (Boolean) -> Unit = {}, onDone: (String) 
   val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) Backup.scope.launch {
       onBusy(true)
-      Toast.makeText(context, "Restoring. This can take a while.", Toast.LENGTH_SHORT).show()
+      Backup.begin()
+      RestoreNotifier.progress(context, 0, 0)
+      var success = true
       val message = try {
         val result = Backup.restore(context, (context as NilApp).repository, uri)
+        success = result.restored > 0 || result.failed == 0
         result.summary()
       } catch (e: CancellationException) {
+        Backup.clear()
         throw e
-      } catch (e: ImportException) { e.message.orEmpty() } catch (_: Exception) { "Couldn't read the backup" }
+      } catch (e: ImportException) {
+        success = false
+        e.message.orEmpty()
+      } catch (_: Exception) {
+        success = false
+        "Couldn't read the backup"
+      }
       onBusy(false)
       onDone(message)
-      Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+      Backup.finish(message, success)
+      RestoreNotifier.finish(context, message, success)
     }
   }
   return { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); launcher.launch(arrayOf("*/*")) }

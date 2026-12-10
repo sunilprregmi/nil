@@ -36,9 +36,9 @@ class ProviderRepository(private val db: AppDatabase) {
 
     suspend fun updateProvider(provider: Provider) = providers.update(provider)
 
-    fun channelPages(providerId: Long, group: String?, search: String, favouritesOnly: Boolean, merge: Boolean) =
+    fun channelPages(providerId: Long, group: String?, search: String, favouritesOnly: Boolean, merge: Boolean, byGroup: Boolean = false) =
         Pager(PagingConfig(pageSize = 50)) {
-            channels.page(providerId, group, search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"), favouritesOnly, merge)
+            channels.page(providerId, group, search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"), favouritesOnly, merge, byGroup)
         }.flow
 
     fun recentPages(providerId: Long, search: String) =
@@ -47,6 +47,8 @@ class ProviderRepository(private val db: AppDatabase) {
         }.flow
     fun observeRecentChannels(providerId: Long) = channels.observeRecentChannels(providerId)
     fun observeHasRecents(providerId: Long) = channels.observeHasRecents(providerId)
+    fun observeRecentAll(limit: Int) = channels.observeRecentAll(limit)
+    fun observeFavouriteHits(limit: Int) = channels.observeFavouriteHits(limit)
     suspend fun recordPlayed(channel: Channel) = db.withTransaction {
         channels.upsertRecent(Recent(channel.providerId, channel.name, channel.streamUrl, System.currentTimeMillis()))
         channels.trimRecents(channel.providerId, MAX_RECENTS)
