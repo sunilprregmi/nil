@@ -300,13 +300,15 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
         SettingsSection.ABOUT -> {
           val links = LocalUriHandler.current
           AboutHeader()
-          Group("Project") {
-            ActionRow(R.drawable.ic_stream, "Website and source code", null) { links.openUri(context.getString(R.string.project_url)) }
-            ActionRow(R.drawable.ic_edit, "Report a problem", null) { links.openUri(context.getString(R.string.issues_url)) }
-            ActionRow(R.drawable.ic_home, "Developer", null) { links.openUri(context.getString(R.string.developer_url)) }
-          }
-          Group("Policies and licences") {
-            InfoPage.entries.forEach { page -> ActionRow(infoIcon(page), page.title, null) { onInfo(page) } }
+          CompositionLocalProvider(LocalBadge provides 3) {
+            Group("Project") {
+              ActionRow(R.drawable.ic_link, "Website and source code", null) { links.openUri(context.getString(R.string.project_url)) }
+              ActionRow(R.drawable.ic_edit, "Report a problem", null) { links.openUri(context.getString(R.string.issues_url)) }
+              ActionRow(R.drawable.ic_home, "Developer", null) { links.openUri(context.getString(R.string.developer_url)) }
+            }
+            Group("Policies and licences") {
+              InfoPage.entries.forEach { page -> ActionRow(infoIcon(page), page.title, null) { onInfo(page) } }
+            }
           }
         }
       }

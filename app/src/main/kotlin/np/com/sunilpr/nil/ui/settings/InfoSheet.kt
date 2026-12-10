@@ -3,11 +3,6 @@
 package np.com.sunilpr.nil.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +30,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
 import np.com.sunilpr.nil.R
 
 enum class InfoPage(val title: String) {
@@ -123,62 +121,50 @@ fun appVersion(context: android.content.Context): String = try {
 @Composable
 fun AboutHeader() {
   val context = LocalContext.current
-  val background = colorResource(R.color.icon_bg)
-  val foreground = colorResource(R.color.icon_fg)
-  Surface(
-    shape = RoundedCornerShape(28.dp),
-    color = MaterialTheme.colorScheme.surfaceContainer,
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+  val scheme = MaterialTheme.colorScheme
+  val dark = scheme.surface.luminance() < 0.5f
+  val outer = if (dark) scheme.tertiaryContainer else scheme.tertiary
+  val inner = if (dark) scheme.onTertiaryContainer else scheme.onPrimaryContainer
+  val glyph = if (dark) scheme.tertiaryContainer else scheme.primaryContainer
+  Row(
+    Modifier.fillMaxWidth().padding(start = 32.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Column(
-      Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      Canvas(Modifier.size(104.dp).clip(RoundedCornerShape(34.dp))) {
-        drawRect(background)
-        val unit = size.width / 108f
-        val triangle = Path().apply {
-          moveTo(42f * unit, 34f * unit)
-          lineTo(76f * unit, 54f * unit)
-          lineTo(42f * unit, 74f * unit)
-          close()
-        }
-        drawPath(triangle, foreground)
+    Column(Modifier.weight(1f)) {
+      Text(
+        "Nil Player",
+        style = MaterialTheme.typography.displaySmall,
+        fontWeight = FontWeight.Medium,
+      )
+      Spacer(Modifier.height(12.dp))
+      Surface(shape = CircleShape, color = scheme.secondaryContainer) {
+        Text(
+          "Version ${appVersion(context)}",
+          style = MaterialTheme.typography.labelLarge,
+          color = scheme.onSecondaryContainer,
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        )
       }
-      Spacer(Modifier.height(24.dp))
-      Text("Nil Player", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-      Spacer(Modifier.height(6.dp))
+      Spacer(Modifier.height(14.dp))
       Text(
         "Free player for your own M3U playlists",
         style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
+        color = scheme.onSurfaceVariant,
       )
-      Spacer(Modifier.height(20.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-          Text(
-            appVersion(context),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-          )
-        }
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.tertiaryContainer) {
-          Text(
-            "GPL-3.0",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-          )
-        }
+      Spacer(Modifier.height(6.dp))
+      Text(
+        "By Sunil Prasad Regmi",
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Normal,
+        color = scheme.onSurfaceVariant,
+      )
+    }
+    Spacer(Modifier.width(16.dp))
+    Box(Modifier.size(112.dp), Alignment.Center) {
+      Box(Modifier.size(112.dp).clip(MaterialShapes.Sunny.toShape()).background(outer))
+      Box(Modifier.size(76.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(inner), Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_play), null, Modifier.size(36.dp), tint = glyph)
       }
-      Spacer(Modifier.height(24.dp))
-      HorizontalDivider(Modifier.fillMaxWidth(0.5f), color = MaterialTheme.colorScheme.outlineVariant)
-      Spacer(Modifier.height(20.dp))
-      Text("Created by", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Spacer(Modifier.height(2.dp))
-      Text("Sunil Prasad Regmi", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
   }
 }
