@@ -28,11 +28,9 @@ object Credits {
     Credit("AndroidX Paging", "3.3.6", "Apache-2.0", ANDROIDX, "Loads long channel lists page by page"),
     Credit("AndroidX DataStore", "1.2.0", "Apache-2.0", ANDROIDX, "Stores your settings"),
     Credit("AndroidX WorkManager", "2.10.1", "Apache-2.0", ANDROIDX, "Automatic playlist updates"),
-    Credit("AndroidX CameraX", "1.5.1", "Apache-2.0", ANDROIDX, "Camera for scanning QR codes"),
     Credit("Coil", "3.3.0", "Apache-2.0", "https://github.com/coil-kt/coil", "Loads logos and channel images"),
     Credit("OkHttp", "5.3.0", "Apache-2.0", "https://github.com/square/okhttp", "Downloads playlists and licence keys"),
     Credit("Okio (comes with OkHttp)", null, "Apache-2.0", "https://github.com/square/okio", "Input and output for OkHttp"),
-    Credit("ZXing core", "3.5.3", "Apache-2.0", "https://github.com/zxing/zxing", "Makes and reads QR codes"),
     Credit("Kotlin and kotlinx.coroutines", "2.3.20 / 1.10.2", "Apache-2.0", "https://github.com/JetBrains/kotlin", "Programming language and background work"),
     Credit("kotlinx.serialization", null, "Apache-2.0", "https://github.com/Kotlin/kotlinx.serialization", "Saves the screen history"),
   )

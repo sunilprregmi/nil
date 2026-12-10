@@ -46,11 +46,11 @@ object Backup {
       text.substring(hostEnd)
   }
 
-  suspend fun build(repository: ProviderRepository, withFavourites: Boolean = true): Pair<JSONObject, Int> {
+  suspend fun build(repository: ProviderRepository): Pair<JSONObject, Int> {
     val list = JSONArray()
     repository.allProviders().filter { it.sourceType == SourceType.URL }.forEach { p ->
       val favourites = JSONArray()
-      if (withFavourites) repository.favourites(p.id).forEach { favourites.put(JSONObject().put("name", it.name).put("url", it.streamUrl)) }
+      repository.favourites(p.id).forEach { favourites.put(JSONObject().put("name", it.name).put("url", it.streamUrl)) }
       list.put(
         JSONObject()
           .put("name", p.name)

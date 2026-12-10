@@ -30,6 +30,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -73,12 +74,14 @@ import np.com.sunilpr.nil.data.setAskedBattery
 import np.com.sunilpr.nil.data.setAskedNotifications
 import np.com.sunilpr.nil.data.setThemeMode
 import np.com.sunilpr.nil.data.themeMode
-import np.com.sunilpr.nil.ui.QrImportDialog
 import np.com.sunilpr.nil.ui.batteryUnrestricted
 import np.com.sunilpr.nil.ui.notificationsAllowed
 import np.com.sunilpr.nil.ui.rememberBackupFileImporter
 import np.com.sunilpr.nil.ui.requestBatteryUnrestricted
 import np.com.sunilpr.nil.ui.settings.AccentPicker
+import np.com.sunilpr.nil.ui.settings.GroupedItem
+import np.com.sunilpr.nil.ui.settings.HeroBadge
+import np.com.sunilpr.nil.ui.settings.RoundIcon
 import np.com.sunilpr.nil.ui.settings.InfoPage
 import np.com.sunilpr.nil.ui.settings.InfoPageScreen
 
@@ -97,7 +100,6 @@ fun OnboardingScreen() {
 
   var restoring by remember { mutableStateOf(false) }
   var restoreMessage by rememberSaveable { mutableStateOf<String?>(null) }
-  var qrImport by rememberSaveable { mutableStateOf(false) }
   val importBackup = rememberBackupFileImporter(onBusy = { restoring = it }, onDone = { restoreMessage = it })
 
   fun go(to: Int) {
@@ -122,7 +124,7 @@ fun OnboardingScreen() {
         when (steps[target.coerceIn(0, steps.lastIndex)]) {
           Step.WELCOME -> WelcomePage()
           Step.POLICY -> PolicyPage(accepted, { accepted = it }, { info = it })
-          Step.RESTORE -> RestorePage(restoring, restoreMessage, importBackup) { qrImport = true }
+          Step.RESTORE -> RestorePage(restoring, restoreMessage, importBackup)
           Step.LOOK -> LookPage()
           Step.ALLOW -> AllowPage()
         }
@@ -149,15 +151,17 @@ fun OnboardingScreen() {
           },
           enabled = (step != Step.POLICY || accepted) && !restoring,
           shapes = ButtonDefaults.shapes(),
+          modifier = Modifier.heightIn(min = 56.dp).widthIn(min = 128.dp),
         ) {
           Text(
             when (step) {
-              Step.WELCOME -> "Get started"
-              Step.POLICY -> "Accept and continue"
-              Step.RESTORE -> if (restoreMessage == null) "Skip" else "Continue"
-              Step.LOOK -> "Continue"
-              Step.ALLOW -> "Finish"
+              Step.WELCOME -> "Start"
+              Step.POLICY -> "Agree"
+              Step.RESTORE -> if (restoreMessage == null) "Skip" else "Next"
+              Step.LOOK -> "Next"
+              Step.ALLOW -> "Done"
             },
+            style = MaterialTheme.typography.titleMedium,
           )
         }
       }
@@ -171,7 +175,6 @@ fun OnboardingScreen() {
       Surface(Modifier.fillMaxSize()) { InfoPageScreen(it, onBack = { info = null }) }
     }
   }
-  if (qrImport) QrImportDialog(onDone = { restoreMessage = it }) { qrImport = false }
 }
 
 @Composable
@@ -197,7 +200,13 @@ private fun StepDots(current: Int, count: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PageBody(content: @Composable ColumnScope.() -> Unit) {
+private fun WizardPage(
+  @DrawableRes icon: Int,
+  shape: Shape,
+  title: String,
+  subtitle: String?,
+  content: @Composable ColumnScope.() -> Unit = {},
+) {
   Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
       Modifier
@@ -205,88 +214,75 @@ private fun PageBody(content: @Composable ColumnScope.() -> Unit) {
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
         .padding(horizontal = 24.dp, vertical = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
-      content = content,
-    )
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      HeroBadge(icon, shape, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp), size = 120.dp)
+      Text(
+        title,
+        style = MaterialTheme.typography.headlineLarge,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      if (subtitle != null) {
+        Text(
+          subtitle,
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        )
+      }
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+    }
   }
 }
 
 @Composable
 private fun WelcomePage() {
-  PageBody {
-    Hero(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
-    Text(
-      "Welcome to Nil Player",
-      style = MaterialTheme.typography.headlineLarge,
-      fontWeight = FontWeight.Bold,
-      textAlign = TextAlign.Center,
-      modifier = Modifier.fillMaxWidth(),
-    )
-    Text(
-      "A free, ad-free player for your own M3U playlists. Setup takes under a minute.",
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-      modifier = Modifier.fillMaxWidth(),
-    )
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-      Column(Modifier.padding(vertical = 8.dp)) {
-        FeatureRow(R.drawable.ic_list, "Your playlists", "Add M3U links or files and keep them organised as providers.")
-        FeatureRow(R.drawable.ic_play, "Plays almost anything", "HLS, DASH, SmoothStreaming, RTSP, RTMP and files, with Widevine, PlayReady and ClearKey.")
-        FeatureRow(R.drawable.ic_lock, "Private by design", "No accounts, ads or tracking. Nothing leaves your phone except the streams you open.")
-      }
-    }
-  }
+  WizardPage(R.drawable.ic_play, MaterialShapes.Cookie9Sided.toShape(), "Nil Player", "Play your own M3U playlists.\nFree, no ads, no accounts.")
 }
 
 @Composable
-private fun FeatureRow(@DrawableRes icon: Int, title: String, text: String) {
-  Row(
-    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Box(
-      Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-      contentAlignment = Alignment.Center,
+private fun WizardRow(
+  @DrawableRes icon: Int,
+  title: String,
+  summary: String?,
+  index: Int,
+  count: Int,
+  onClick: (() -> Unit)?,
+  trailing: @Composable () -> Unit = {
+    Icon(painterResource(R.drawable.ic_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  },
+) {
+  GroupedItem(index, count, Modifier.fillMaxWidth(), onClick = onClick) {
+    Row(
+      Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+      horizontalArrangement = Arrangement.spacedBy(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-    Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.titleMedium)
-      Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      RoundIcon(icon, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+      Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        if (summary != null) {
+          Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+      trailing()
     }
   }
 }
 
 @Composable
 private fun PolicyPage(accepted: Boolean, onAccepted: (Boolean) -> Unit, onOpen: (InfoPage) -> Unit) {
-  val usage = stringArrayResource(R.array.usage_policy)
-  val privacy = stringArrayResource(R.array.privacy_summary)
-  PageBody {
-    Text("Usage policy", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-      Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        usage.forEachIndexed { i, line -> NumberedLine(i + 1, line) }
-      }
-    }
-    Text("Privacy in short", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-      Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        privacy.forEach { line ->
-          Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.primary)
-            Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-          }
-        }
-      }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      OutlinedButton(onClick = { onOpen(InfoPage.DISCLAIMER) }, modifier = Modifier.fillMaxWidth()) { Text("Read the full usage policy") }
-      OutlinedButton(onClick = { onOpen(InfoPage.PRIVACY) }, modifier = Modifier.fillMaxWidth()) { Text("Read the full privacy policy") }
-      OutlinedButton(onClick = { onOpen(InfoPage.LICENCE) }, modifier = Modifier.fillMaxWidth()) { Text("Licence (GPL-3.0)") }
-      OutlinedButton(onClick = { onOpen(InfoPage.LIBRARIES) }, modifier = Modifier.fillMaxWidth()) { Text("Open source libraries") }
-    }
+  WizardPage(R.drawable.ic_lock, MaterialShapes.Clover4Leaf.toShape(), "Before you start", "Only add content you have the right to watch.") {
+    val pages = listOf(
+      Triple(R.drawable.ic_info, "Usage policy", InfoPage.DISCLAIMER),
+      Triple(R.drawable.ic_lock, "Privacy policy", InfoPage.PRIVACY),
+      Triple(R.drawable.ic_list, "Licence and libraries", InfoPage.LIBRARIES),
+    )
+    pages.forEachIndexed { i, (icon, title, page) -> WizardRow(icon, title, null, i, pages.size, { onOpen(page) }) }
+    Spacer(Modifier.height(14.dp))
     Surface(
       shape = MaterialTheme.shapes.extraLarge,
       color = if (accepted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -295,65 +291,38 @@ private fun PolicyPage(accepted: Boolean, onAccepted: (Boolean) -> Unit, onOpen:
         Modifier
           .fillMaxWidth()
           .toggleable(value = accepted, role = Role.Checkbox, onValueChange = onAccepted)
-          .padding(horizontal = 16.dp, vertical = 12.dp),
+          .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Checkbox(checked = accepted, onCheckedChange = null)
-        Text(
-          "I have read and accept the usage policy and privacy policy, and I will only add content I have the right to watch.",
-          style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier.weight(1f),
-        )
+        Text("I agree to the policies", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
       }
     }
   }
 }
 
 @Composable
-private fun NumberedLine(number: Int, text: String) {
-  Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    Box(
-      Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text("$number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-    }
-    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-  }
-}
-
-@Composable
-private fun RestorePage(restoring: Boolean, message: String?, onFile: () -> Unit, onQr: () -> Unit) {
-  PageBody {
-    Text("Bring your providers", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-    Text(
-      "Used Nil Player before? Restore from a backup file or from your other phone. New here? Tap Skip.",
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    RestoreCard(R.drawable.ic_list, "Restore from backup", "Choose a backup file saved from Nil Player.", !restoring, onFile)
-    RestoreCard(R.drawable.ic_qr, "Set up with QR", "On the other phone open Settings, Export via QR, then scan it here.", !restoring, onQr)
+private fun RestorePage(restoring: Boolean, message: String?, onFile: () -> Unit) {
+  WizardPage(R.drawable.ic_paste, MaterialShapes.Sunny.toShape(), "Bring your providers", "Restore a backup file, or skip.") {
+    WizardRow(R.drawable.ic_paste, "Restore from backup", "Choose a file", 0, 1, if (restoring) null else onFile)
     if (restoring) {
-      LoadingIndicator(Modifier.align(Alignment.CenterHorizontally))
-      Text("Restoring. This can take a while.", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+      LoadingIndicator(Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp))
+      Text(
+        "Restoring…",
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+      )
     } else if (message != null) {
-      Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
+      Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.padding(top = 14.dp),
+      ) {
         Text(message, Modifier.fillMaxWidth().padding(20.dp), style = MaterialTheme.typography.titleMedium)
       }
     }
-  }
-}
-
-@Composable
-private fun RestoreCard(@DrawableRes icon: Int, title: String, text: String, enabled: Boolean, onClick: () -> Unit) {
-  Surface(
-    onClick = onClick,
-    enabled = enabled,
-    shape = MaterialTheme.shapes.extraLarge,
-    color = MaterialTheme.colorScheme.surfaceContainer,
-  ) {
-    FeatureRow(icon, title, text)
   }
 }
 
@@ -364,42 +333,35 @@ private fun LookPage() {
   val theme by remember { context.themeMode() }.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
   val accent by remember { context.accentScheme() }.collectAsStateWithLifecycle(AccentScheme.MATERIAL_YOU)
   val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
-  PageBody {
-    Text("Make it yours", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-    Text(
-      "The colours change as you pick them. You can change all of this later in Settings.",
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-      Column(Modifier.padding(vertical = 8.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          Text("Theme", style = MaterialTheme.typography.bodyLarge)
-          SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ThemeMode.entries.forEachIndexed { i, mode ->
-              SegmentedButton(
-                selected = mode == theme,
-                onClick = { scope.launch { context.setThemeMode(mode) } },
-                shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
-              ) { Text(mode.label) }
-            }
+  WizardPage(R.drawable.ic_brightness, MaterialShapes.Flower.toShape(), "Pick a look", null) {
+    GroupedItem(0, 3, Modifier.fillMaxWidth()) {
+      Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Theme", style = MaterialTheme.typography.bodyLarge)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+          ThemeMode.entries.forEachIndexed { i, mode ->
+            SegmentedButton(
+              selected = mode == theme,
+              onClick = { scope.launch { context.setThemeMode(mode) } },
+              shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
+            ) { Text(mode.label) }
           }
         }
-        AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
-        Row(
-          Modifier
-            .fillMaxWidth()
-            .toggleable(value = amoled, role = Role.Switch) { scope.launch { context.setAmoledBlack(it) } }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-          Column(Modifier.weight(1f)) {
-            Text("Amoled black", style = MaterialTheme.typography.bodyLarge)
-            Text("Pure black background in dark theme", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-          Switch(checked = amoled, onCheckedChange = null)
-        }
+      }
+    }
+    GroupedItem(1, 3, Modifier.fillMaxWidth()) {
+      AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
+    }
+    GroupedItem(2, 3, Modifier.fillMaxWidth()) {
+      Row(
+        Modifier
+          .fillMaxWidth()
+          .toggleable(value = amoled, role = Role.Switch) { scope.launch { context.setAmoledBlack(it) } }
+          .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        Text("Pure black", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = amoled, onCheckedChange = null)
       }
     }
   }
@@ -419,100 +381,21 @@ private fun AllowPage() {
   val unrestricted = remember(recheck) { batteryUnrestricted(context) }
   val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck++ }
 
-  PageBody {
-    Text("Stay up to date", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-    Text(
-      "Both of these are optional. They only help playlists update on their own while the phone sleeps.",
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    PermissionCard(
-      icon = R.drawable.ic_info,
-      title = "Notifications",
-      text = "Shows the playback controls and tells you when a playlist update fails.",
-      granted = notifications,
-      onAllow = { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
-    )
-    PermissionCard(
-      icon = R.drawable.ic_refresh,
-      title = "Run without battery limits",
-      text = "Stops Android from delaying automatic playlist updates.",
-      granted = unrestricted,
-      onAllow = { requestBatteryUnrestricted(context) },
-    )
-    Text(
-      "You can change both later in Settings, Background updates.",
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-  }
-}
-
-@Composable
-private fun PermissionCard(@DrawableRes icon: Int, title: String, text: String, granted: Boolean, onAllow: () -> Unit) {
-  Surface(
-    shape = MaterialTheme.shapes.extraLarge,
-    color = if (granted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-  ) {
-    Row(
-      Modifier.fillMaxWidth().padding(20.dp),
-      horizontalArrangement = Arrangement.spacedBy(16.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(painterResource(icon), null)
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-      }
-      if (granted) {
-        Icon(painterResource(R.drawable.ic_check), "Allowed")
-      } else {
-        FilledTonalButton(onClick = onAllow, shapes = ButtonDefaults.shapes()) { Text("Allow") }
-      }
+  WizardPage(R.drawable.ic_refresh, MaterialShapes.Cookie6Sided.toShape(), "Stay up to date", "Optional. Keeps playlists fresh in the background.") {
+    WizardRow(R.drawable.ic_info, "Notifications", "Playback controls and update alerts", 0, 2, null) {
+      AllowAction(notifications) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    }
+    WizardRow(R.drawable.ic_refresh, "No battery limits", "Lets updates run while asleep", 1, 2, null) {
+      AllowAction(unrestricted) { requestBatteryUnrestricted(context) }
     }
   }
 }
 
 @Composable
-private fun Hero(modifier: Modifier = Modifier) {
-  val spin = rememberInfiniteTransition(label = "hero spin")
-  val angle by spin.animateFloat(
-    initialValue = 0f,
-    targetValue = 360f,
-    animationSpec = infiniteRepeatable(tween(30_000, easing = LinearEasing)),
-    label = "hero angle",
-  )
-  Box(modifier.size(168.dp), contentAlignment = Alignment.Center) {
-    Box(
-      Modifier
-        .fillMaxSize()
-        .graphicsLayer { rotationZ = angle }
-        .background(MaterialTheme.colorScheme.primaryContainer, CookieShape(lobes = 9, depth = 0.05f)),
-    )
-    Box(
-      Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-      contentAlignment = Alignment.Center,
-    ) {
-      Icon(painterResource(R.drawable.ic_play), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(48.dp))
-    }
-  }
-}
-
-private class CookieShape(private val lobes: Int, private val depth: Float) : Shape {
-  override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-    val radius = min(size.width, size.height) / 2f
-    val cx = size.width / 2f
-    val cy = size.height / 2f
-    val points = 270
-    val path = Path()
-    for (i in 0..points) {
-      val t = i / points.toFloat() * 2f * PI.toFloat()
-      val r = radius * (1f - depth + depth * cos(lobes * t))
-      val x = cx + r * cos(t)
-      val y = cy + r * sin(t)
-      if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    return Outline.Generic(path)
+private fun AllowAction(granted: Boolean, onAllow: () -> Unit) {
+  if (granted) {
+    Icon(painterResource(R.drawable.ic_check), "Allowed", tint = MaterialTheme.colorScheme.primary)
+  } else {
+    FilledTonalButton(onClick = onAllow, shapes = ButtonDefaults.shapes()) { Text("Allow") }
   }
 }

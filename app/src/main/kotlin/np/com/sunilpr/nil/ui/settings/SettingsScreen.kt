@@ -16,7 +16,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -41,8 +40,6 @@ import np.com.sunilpr.nil.player.DeviceCapabilities
 import np.com.sunilpr.nil.ui.ConfirmRemovePinDialog
 import np.com.sunilpr.nil.ui.NewPinDialog
 import np.com.sunilpr.nil.ui.PinDialog
-import np.com.sunilpr.nil.ui.QrExportDialog
-import np.com.sunilpr.nil.ui.QrImportDialog
 import np.com.sunilpr.nil.ui.batteryUnrestricted
 import np.com.sunilpr.nil.ui.notificationsAllowed
 import np.com.sunilpr.nil.ui.rememberBackupFileExporter
@@ -60,7 +57,7 @@ enum class SettingsSection(val title: String, val summary: String, @param:Drawab
   PLAYLISTS("Playlists and channels", "Lists and caches", R.drawable.ic_list),
   ADVANCED("Advanced video", "Decoder and render", R.drawable.ic_decoder),
   PARENTAL("Parental lock", "PIN and groups", R.drawable.ic_lock),
-  BACKUP("Backup and transfer", "Export and import", R.drawable.ic_qr),
+  BACKUP("Backup", "Export and import", R.drawable.ic_paste),
   UPDATES("Background updates", "Notifications, battery", R.drawable.ic_refresh),
   ABOUT("About", "Version and policies", R.drawable.ic_info),
 }
@@ -123,8 +120,6 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
   val lists by remember { context.listOptions() }.collectAsStateWithLifecycle(ListOptions())
   val exportBackup = rememberBackupFileExporter()
   val importBackup = rememberBackupFileImporter()
-  var qrExport by rememberSaveable { mutableStateOf(false) }
-  var qrImport by rememberSaveable { mutableStateOf(false) }
   val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
   val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
   val immersive by remember { context.immersiveMode() }.collectAsStateWithLifecycle(false)
@@ -266,8 +261,6 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
             exportBackup()
           }
           ActionRow(R.drawable.ic_refresh, "Import providers", "Load from a file") { importBackup() }
-          ActionRow(R.drawable.ic_qr, "Export via QR", "Show a QR code") { qrExport = true }
-          ActionRow(R.drawable.ic_qr, "Import via QR", "Scan a QR code") { qrImport = true }
         }
 
         SettingsSection.UPDATES -> Group(null) {
@@ -315,23 +308,9 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
     LockStep.REMOVE -> ConfirmRemovePinDialog(onDismiss = { lockStep = null })
     null -> Unit
   }
-  if (qrExport) QrExportDialog { qrExport = false }
-  if (qrImport) QrImportDialog { qrImport = false }
 }
 
 private val LocalBadge = compositionLocalOf { 0 }
-
-private val BadgeShapes = listOf(
-  MaterialShapes.Cookie9Sided,
-  MaterialShapes.Clover4Leaf,
-  MaterialShapes.Sunny,
-  MaterialShapes.Cookie6Sided,
-  MaterialShapes.Flower,
-  MaterialShapes.SoftBurst,
-  MaterialShapes.Pentagon,
-  MaterialShapes.Cookie12Sided,
-  MaterialShapes.Puffy,
-)
 
 @Composable
 private fun IconBadge(@DrawableRes icon: Int) {
@@ -344,10 +323,7 @@ private fun IconBadge(@DrawableRes icon: Int) {
     3 -> scheme.primary to scheme.onPrimary
     else -> scheme.tertiary to scheme.onTertiary
   }
-  val shape = BadgeShapes[index % BadgeShapes.size].toShape()
-  Box(Modifier.size(44.dp).clip(shape).background(background), Alignment.Center) {
-    Icon(painterResource(icon), null, Modifier.size(22.dp), tint = content)
-  }
+  RoundIcon(icon, background, content)
 }
 
 @Composable

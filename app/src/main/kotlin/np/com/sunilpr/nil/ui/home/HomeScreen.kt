@@ -42,7 +42,6 @@ import np.com.sunilpr.nil.data.homeGrid
 import np.com.sunilpr.nil.data.mergeDuplicates
 import np.com.sunilpr.nil.data.setHomeGrid
 import np.com.sunilpr.nil.ui.LocalListOptions
-import np.com.sunilpr.nil.ui.QrImportDialog
 import np.com.sunilpr.nil.ui.ScrollingText
 import np.com.sunilpr.nil.ui.provider.ProviderLogo
 import np.com.sunilpr.nil.ui.rememberBackupFileImporter
@@ -92,7 +91,6 @@ fun HomeScreen(
   val scope = rememberCoroutineScope()
   var deleting by remember { mutableStateOf<Provider?>(null) }
   val importBackup = rememberBackupFileImporter()
-  var qrImport by remember { mutableStateOf(false) }
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
   Scaffold(
@@ -139,13 +137,12 @@ fun HomeScreen(
             textAlign = TextAlign.Center,
           )
           Text(
-            "Or bring your providers over from another phone.",
+            "Or bring your providers from a backup.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
           )
           FilledTonalButton(onClick = importBackup, shapes = ButtonDefaults.shapes()) { Text("Import from backup") }
-          OutlinedButton(onClick = { qrImport = true }) { Text("Import via QR") }
         }
       }
       else -> LazyVerticalGrid(
@@ -205,7 +202,6 @@ fun HomeScreen(
     }
   }
 
-  if (qrImport) QrImportDialog { qrImport = false }
 
   deleting?.let { provider ->
     AlertDialog(
