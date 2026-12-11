@@ -3,4 +3,5 @@
     <color name="splash_icon">@android:color/system_accent1_600</color>
     <color name="icon_bg">@android:color/system_accent1_600</color>
     <color name="icon_fg">@android:color/system_accent1_0</color>
+    <color name="icon_main_bg">#E3F2EB</color>
 </resources>

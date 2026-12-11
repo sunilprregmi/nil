@@ -21,8 +21,8 @@ android {
     applicationId = "np.com.sunilpr.nil"
     minSdk = 31
     targetSdk = 37
-    versionCode = 258
-    versionName = "2.5.8"
+    versionCode = 259
+    versionName = "2.5.9"
   }
 
   signingConfigs {

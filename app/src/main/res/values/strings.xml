@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Nil Player</string>
+    <string name="launcher_calendar" translatable="false">Calendar</string>
+    <string name="launcher_gallery" translatable="false">Gallery</string>
     <string name="samples_url" translatable="false">https://github.com/sunilprregmi/teststreams/raw/refs/heads/main/devicetest/sample.json</string>
     <string name="project_url" translatable="false">https://github.com/sunilprregmi/nil/</string>
     <string name="developer_url" translatable="false">https://sunilprasad.com.np</string>

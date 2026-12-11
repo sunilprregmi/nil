@@ -1,0 +1,5 @@
+• New Privacy and security settings: adult channels hidden by default, clear history, clear cache, erase all data
+• Decoder settings: tunnelled playback option always shown
+• Dolby Vision profile 7 can play as HDR10
+• New frame rate check
+• Back to top button now matches the home add button

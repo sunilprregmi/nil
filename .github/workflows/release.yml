@@ -66,7 +66,7 @@ jobs:
           for abi in universal; do
             apk="app/build/outputs/apk/release/app-release.apk"
             "$APKSIGNER" verify --print-certs "$apk"
-            cp "$apk" "dist/NilPlayer-$VERSION-$abi.apk"
+            cp "$apk" "dist/app-release.apk"
           done
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
 

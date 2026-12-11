@@ -1,0 +1,3 @@
+• New App icon setting in Look and feel: Material You (default), Main, White, Black, Calendar and Gallery
+• Calendar and Gallery also change the app name on your launcher
+• Refreshed app icon, splash screen, About logo and store graphics

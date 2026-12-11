@@ -250,9 +250,9 @@ fun AboutHeader() {
           .background(inner),
       )
       Icon(
-        painterResource(R.drawable.ic_play),
+        painterResource(R.drawable.ic_logo_mark),
         null,
-        Modifier.size(36.dp).graphicsLayer { if (animate) { scaleX = pulse; scaleY = pulse } },
+        Modifier.size(44.dp).graphicsLayer { if (animate) { scaleX = pulse; scaleY = pulse } },
         tint = glyph,
       )
     }

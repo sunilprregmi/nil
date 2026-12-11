@@ -165,6 +165,11 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
             SegmentedRow(R.drawable.ic_brightness, "Theme", ThemeMode.entries, theme, { it.label }) { scope.launch { context.setThemeMode(it) } }
             AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
             SwitchRow(R.drawable.ic_contrast, "Pure black", "For dark theme", amoled) { scope.launch { context.setAmoledBlack(it) } }
+            var appIcon by remember { mutableStateOf(AppIcon.current(context)) }
+            DialogRow(
+              R.drawable.ic_palette, "App icon", AppIcon.entries, appIcon, { it.label },
+              note = "Calendar and Gallery also change the app name. Your launcher may take a moment to update.",
+            ) { AppIcon.apply(context, it); appIcon = it }
           }
           Group("Home") {
             DialogRow(R.drawable.ic_home, "Start page", StartPage.entries, start, { it.label }) { scope.launch { context.setStartPage(it) } }

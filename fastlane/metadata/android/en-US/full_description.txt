@@ -1,0 +1,44 @@
+<b>Nil Player is a private, ad-free player for your own IPTV playlists and direct stream links.</b> Add your M3U playlists, browse and search every channel in one place, and watch with a smooth, gesture-friendly player. No accounts, no subscriptions, no tracking.
+
+Nil Player does not include or provide any channels or content. You bring your own playlists and streams.
+
+<b>ORGANISE EVERYTHING IN ONE PLACE</b>
+• Add as many playlist providers as you like and keep them all on the home screen
+• Browse channels by group, with a clean grid or list view
+• Keep playlists up to date automatically
+• Back up and restore your providers and settings
+
+<b>INSTANT SEARCH</b>
+• Fuzzy search across every playlist at once
+• Filter results by provider
+
+<b>PLAY DIRECT LINKS</b>
+• Paste any stream URL and play it straight away
+• Optional Cookie, Referer, Origin and User agent headers
+• Widevine, PlayReady and ClearKey DRM
+• Optional HTTP or SOCKS5 proxy
+
+<b>A PLAYER THAT GETS OUT OF YOUR WAY</b>
+• Gesture controls, screen lock, aspect ratio and rotation
+• Pick video, audio and subtitle tracks
+• Switch channels without leaving the player
+• Picture in picture, sleep timer and playback speed
+• Ambient mode that glows with the video's edge colours
+• Stats for nerds
+
+<b>DECODER CONTROL</b>
+• Prefer device or software decoders
+• Tunnelled playback, Dolby Vision profile 7 played as HDR10, and a frame rate check
+
+<b>PRIVATE BY DESIGN</b>
+• No data collection: your playlists and watch history stay on your device
+• No ads, ever
+• No middleman servers: Nil Player connects directly to your stream URLs
+• Choose your app icon: Material You, Main, White, Black, Calendar or Gallery
+• Adult channels are hidden by default, with an optional parental lock
+• Clear history, clear cache, or erase all data in one tap
+
+<b>OPEN SOURCE</b>
+Nil Player is free software under the GPL-3.0 licence. Source code and releases: github.com/sunilprregmi/nil
+
+Requires Android 12 or newer.
