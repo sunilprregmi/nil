@@ -11,10 +11,9 @@ Zero tracking. No accounts. No subscriptions.
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2e7d6b?style=for-the-badge)](LICENSE)
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-2e7d6b?style=for-the-badge&logo=android&logoColor=white)
 
-<a href="https://github.com/sunilprregmi/nil/releases/latest"><img src="https://raw.githubusercontent.com/machiav3lli/oandbackupx/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Get it on GitHub" height="80"></a>
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22np.com.sunilpr.nil%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fsunilprregmi%2Fnil%22%2C%22author%22%3A%22sunilprregmi%22%2C%22name%22%3A%22Nil%20Player%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22trackOnly%5C%22%3Afalse%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Eapp-release.%2A%5C%22%2C%5C%22invertAPKFilter%5C%22%3Afalse%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%2C%22overrideSource%22%3Anull%7D"><img src="https://github.com/user-attachments/assets/713d71c5-3dec-4ec4-a3f2-8d28d025a9c6" alt="Get it with Obtainium" height="80"></a>
-
-</div>
+[![Get it on GitHub](https://raw.githubusercontent.com/machiav3lli/oandbackupx/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png)](https://github.com/sunilprregmi/nil/releases/latest)
+[![Get it with Obtainium](https://github.com/user-attachments/assets/713d71c5-3dec-4ec4-a3f2-8d28d025a9c6)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22np.com.sunilpr.nil%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fsunilprregmi%2Fnil%22%2C%22author%22%3A%22sunilprregmi%22%2C%22name%22%3A%22Nil%20Player%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%22sortMethodChoice%5C%22%3A%22date%5C%22%2C%22trackOnly%5C%22%3Afalse%2C%22versionDetection%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%22%5Eapp-release.%2A%5C%22%2C%22invertAPKFilter%5C%22%3Afalse%2C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%2C%22overrideSource%22%3Anull%7D)
+[![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=nil)
 
 > [!NOTE]
 > Nil Player does not include, host or provide any channels or content. You bring your own playlists and streams.
