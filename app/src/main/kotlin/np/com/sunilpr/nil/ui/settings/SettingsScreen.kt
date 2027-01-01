@@ -121,8 +121,8 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
   val exportBackup = rememberBackupFileExporter()
   val importBackup = rememberBackupFileImporter()
   val shareBackup = rememberBackupSharer()
-  var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-  if (sharing) np.com.sunilpr.nil.ui.ShareSheet { sharing = false }
+  var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+  sharing?.let { np.com.sunilpr.nil.ui.ShareSheet(it) { sharing = null } }
   val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
   val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
   val immersive by remember { context.immersiveMode() }.collectAsStateWithLifecycle(false)
@@ -321,7 +321,9 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
             exportBackup()
           }
           ActionRow(R.drawable.ic_share, "Share backup", "Send to any app") { shareBackup() }
-          ActionRow(R.drawable.ic_share, "Share providers", "QR or Wi-Fi") { sharing = true }
+          ActionRow(R.drawable.ic_qr, "Share via QR", "Up to 5 providers") { sharing = "QR" }
+          ActionRow(R.drawable.ic_wifi, "Share via Wi-Fi", "Send or receive by IP") { sharing = "Wi-Fi" }
+          ActionRow(R.drawable.ic_nfc, "Share via NFC", "Tap, then Wi-Fi Direct") { sharing = "NFC" }
           ActionRow(R.drawable.ic_import, "Import providers", "Load from a file") { importBackup() }
         }
 

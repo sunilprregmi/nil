@@ -39,7 +39,7 @@ import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShareSheet(onClose: () -> Unit) {
+fun ShareSheet(via: String, onClose: () -> Unit) {
   val context = LocalContext.current.applicationContext
   val scope = rememberCoroutineScope()
   var providers by remember { mutableStateOf(listOf<JSONObject>()) }
@@ -67,8 +67,8 @@ fun ShareSheet(onClose: () -> Unit) {
 
   ModalBottomSheet(onDismissRequest = onClose) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), Arrangement.spacedBy(8.dp)) {
-      Text("Share providers", style = MaterialTheme.typography.headlineSmall)
-      Row(verticalAlignment = Alignment.CenterVertically) {
+      Text("Share via $via", style = MaterialTheme.typography.headlineSmall)
+      if (via == "Wi-Fi") Row(verticalAlignment = Alignment.CenterVertically) {
         Text(if (receiving) "Receiving at ${Share.localIp() ?: "no Wi-Fi"}" else "Receive over Wi-Fi", Modifier.weight(1f))
         Switch(receiving, { receiving = it })
       }
@@ -79,8 +79,8 @@ fun ShareSheet(onClose: () -> Unit) {
           Text(p.getString("name"))
         }
       }
-      OutlinedTextField(ip, { ip = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Receiver IP") }, singleLine = true)
-      Button(
+      if (via == "Wi-Fi") OutlinedTextField(ip, { ip = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Receiver IP") }, singleLine = true)
+      if (via == "Wi-Fi") Button(
         enabled = picked.isNotEmpty() && ip.isNotEmpty(),
         modifier = Modifier.fillMaxWidth(),
         onClick = {
@@ -91,7 +91,7 @@ fun ShareSheet(onClose: () -> Unit) {
           }
         },
       ) { Text("Send over Wi-Fi") }
-      FilledTonalButton(
+      if (via == "QR") FilledTonalButton(
         enabled = picked.size in 1..5,
         modifier = Modifier.fillMaxWidth(),
         onClick = {
@@ -105,7 +105,7 @@ fun ShareSheet(onClose: () -> Unit) {
           }.onFailure { toast("Too much for one QR code. Select fewer") }.getOrNull()
         },
       ) { Text("Show QR (up to 5)") }
-      NfcButtons(enabled = picked.isNotEmpty(), data = ::selection, onReceive = { receiving = it })
+      if (via == "NFC") NfcButtons(enabled = picked.isNotEmpty(), data = ::selection, onReceive = { receiving = it })
       Spacer(Modifier.height(16.dp))
     }
   }

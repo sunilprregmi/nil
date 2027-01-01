@@ -391,7 +391,10 @@ private fun PlayerContent(
     )
   }
   LaunchedEffect(inPip) { if (inPip) { showTracks = false; showChannels = false; showMore = false } }
-  LaunchedEffect(Unit) { applyOrientation(activity, orientationLock) }
+  LaunchedEffect(locked) {
+    if (locked) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+    else applyOrientation(activity, orientationLock)
+  }
 
   val recentRepository = remember { (context.applicationContext as NilApp).repository }
   LaunchedEffect(channel.id, isPlaying, options.keepRecent) {
@@ -584,7 +587,7 @@ private fun PlayerContent(
             }
           }
           .pointerInput(engine, locked, options.swipeChannels, landscape) {
-            if (locked || !options.swipeChannels) return@pointerInput
+            if (locked) return@pointerInput
             val edge = maxOf(
               gestureInsets.getLeft(this, layoutDirection),
               gestureInsets.getRight(this, layoutDirection),
@@ -598,7 +601,13 @@ private fun PlayerContent(
                 fromEdge = start.x < edge || start.x > size.width - edge
               },
               onDragEnd = {
-                if (!fromEdge && !isSample && abs(moved) > size.width * 0.12f) {
+                if (!fromEdge && engine.seekable && engine.duration > 0) {
+                  if (abs(moved) > size.width * 0.03f) {
+                    val delta = (moved / size.width * 90_000f).toLong()
+                    engine.seekTo((engine.position + delta).coerceIn(0L, engine.duration))
+                    showHud(Hud(HudKind.MESSAGE, text = (if (delta > 0) "+" else "−") + "${abs(delta) / 1000}s"))
+                  }
+                } else if (!fromEdge && !isSample && options.swipeChannels && abs(moved) > size.width * 0.12f) {
                   val forward = moved < 0
                   showHud(Hud(HudKind.MESSAGE, text = if (forward) "Next channel" else "Previous channel"))
                   latestStep(forward)

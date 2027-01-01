@@ -118,7 +118,7 @@ internal fun PlayerControls(
         Tool(R.drawable.ic_lock, "Lock", onLock)
         Tool(R.drawable.ic_aspect, "Aspect", onAspect)
         Tool(R.drawable.ic_tracks, "Tracks", onTracks)
-        Tool(R.drawable.ic_rotate, "Rotate", onRotate, active = orientation != OrientationLock.NONE)
+        Tool(if (orientation != OrientationLock.NONE) R.drawable.ic_rotate_lock else R.drawable.ic_rotate, "Rotate", onRotate, active = orientation != OrientationLock.NONE)
       }
     }
   }
@@ -147,14 +147,11 @@ private fun Timeline(engine: PlaybackEngine, scrub: Long?, onScrub: (Long) -> Un
   fun fraction(ms: Long) = if (total > 0) (ms.toFloat() / total).coerceIn(0f, 1f) else 0f
   val played = if (canSeek) fraction(shown) else 1f
   val buffered = fraction(engine.buffered)
-  val primary = MaterialTheme.colorScheme.primary
 
-  Text(
-    if (total > 0) "${formatTime(shown)} / ${formatTime(total)}" else formatTime(shown),
-    color = Color.White,
-    style = MaterialTheme.typography.labelLarge,
-    modifier = Modifier.padding(horizontal = 8.dp),
-  )
+  Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Text(formatTime(shown), color = Color.White, style = MaterialTheme.typography.labelLarge)
+    if (total > 0) Text(formatTime(total), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+  }
   val sliderState = androidx.compose.runtime.remember { androidx.compose.material3.SliderState() }
   if (sliderState.value != played) sliderState.value = played
   Slider(
@@ -163,15 +160,20 @@ private fun Timeline(engine: PlaybackEngine, scrub: Long?, onScrub: (Long) -> Un
     onValueChangeFinished = onScrubEnd,
     enabled = canSeek,
     modifier = Modifier.padding(horizontal = 8.dp),
-    thumb = {
-      Box(Modifier.size(20.dp), Alignment.Center) {
-        if (canSeek) Box(Modifier.size(if (scrub != null) 20.dp else 12.dp).clip(CircleShapeFull).background(primary))
-      }
-    },
-    track = {
-      Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShapeFull).background(Color.White.copy(alpha = 0.25f))) {
-        Box(Modifier.fillMaxWidth(buffered).fillMaxHeight().background(Color.White.copy(alpha = 0.5f)))
-        Box(Modifier.fillMaxWidth(played).fillMaxHeight().background(primary))
+    track = { state ->
+      Box(contentAlignment = Alignment.Center) {
+        // Buffer sits behind the stock track, whose unplayed part is see-through.
+        Box(Modifier.matchParentSize().clip(CircleShapeFull).background(Color.White.copy(alpha = 0.2f))) {
+          Box(Modifier.fillMaxWidth(buffered).fillMaxHeight().background(Color.White.copy(alpha = 0.4f)))
+        }
+        androidx.compose.material3.SliderDefaults.Track(
+          sliderState = state,
+          enabled = canSeek,
+          colors = androidx.compose.material3.SliderDefaults.colors(
+            inactiveTrackColor = Color.Transparent,
+            disabledInactiveTrackColor = Color.Transparent,
+          ),
+        )
       }
     },
   )
@@ -254,10 +256,17 @@ private fun RowScope.Tool(@DrawableRes icon: Int, label: String, onClick: () -> 
 @Composable
 internal fun LockedControls(onUnlock: () -> Unit) {
   Box(Modifier.fillMaxSize().playerInsets().padding(24.dp).padding(np.com.sunilpr.nil.ui.rememberCornerInset())) {
-    FilledTonalButton(onClick = onUnlock, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.BottomCenter)) {
-      Icon(painterResource(R.drawable.ic_lock), null)
-      Spacer(Modifier.width(8.dp))
-      Text("Unlock")
+    androidx.compose.material3.Surface(
+      shape = CircleShapeFull,
+      color = MaterialTheme.colorScheme.secondaryContainer,
+      modifier = Modifier.align(Alignment.BottomCenter).clip(CircleShapeFull)
+        .combinedClickable(onClick = {}, onLongClick = onUnlock, onLongClickLabel = "Unlock"),
+    ) {
+      Row(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_lock), null)
+        Spacer(Modifier.width(8.dp))
+        Text("Hold to unlock")
+      }
     }
   }
 }

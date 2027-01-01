@@ -34,7 +34,7 @@ sealed interface Prepared {
 
 object StreamFactory {
   fun createPlayer(context: Context, preferPhoneAudio: Boolean = false, decoder: np.com.sunilpr.nil.data.DecoderMode = np.com.sunilpr.nil.data.DecoderMode.HW, buffer: np.com.sunilpr.nil.data.BufferSize = np.com.sunilpr.nil.data.BufferSize.DEFAULT, dv7AsHdr10: Boolean = false): ExoPlayer {
-    val renderers = DefaultRenderersFactory(context)
+    val renderers = Mpeg2RenderersFactory(context)
       .setExtensionRendererMode(
         if (preferPhoneAudio) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
         else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER,
@@ -70,10 +70,12 @@ object StreamFactory {
       val lookup = if (dv7AsHdr10 && mime == MimeTypes.VIDEO_DOLBY_VISION) MimeTypes.VIDEO_H265 else mime
       val all = androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT.getDecoderInfos(lookup, secure, tunneling)
       if (!MimeTypes.isVideo(mime)) all
+      // MPEG-2 (satellite TS): some hardware decoders show a blank picture, so software goes first.
+      else if (mime == MimeTypes.VIDEO_MPEG2) all.sortedByDescending { it.softwareOnly }
       else when (decoder) {
         np.com.sunilpr.nil.data.DecoderMode.SW -> all.sortedByDescending { it.softwareOnly }
         np.com.sunilpr.nil.data.DecoderMode.HW -> all.sortedByDescending { it.hardwareAccelerated }
-        np.com.sunilpr.nil.data.DecoderMode.HW_PLUS -> all.filter { it.hardwareAccelerated && !it.softwareOnly }
+        np.com.sunilpr.nil.data.DecoderMode.HW_PLUS -> all.filter { it.hardwareAccelerated && !it.softwareOnly }.ifEmpty { all }
       }
     }
 
