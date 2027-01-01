@@ -16,6 +16,10 @@ data class ParsedChannel(
 
 object M3uParser {
   private val attribute = Regex("""([A-Za-z0-9_-]+)="([^"]*)"""")
+  private val mediaKinds = setOf("m3u8", "mpd", "ts", "mp4")
+  private val hexKeys = Regex("[0-9a-fA-F]{32}:[0-9a-fA-F]{32}(,[0-9a-fA-F]{32}:[0-9a-fA-F]{32})*")
+  private val openName = Regex("""(tvg-name=)(?!")""")
+  private val unclosed = Regex("""(="[^"]*?)\s+([A-Za-z-]+=")""")
   private val schemes = listOf("http://", "https://", "rtsp://", "rtmp://", "rtmps://", "udp://")
 
   private class Entry {
@@ -40,6 +44,7 @@ object M3uParser {
 
     var pending: StringBuilder? = null
     var last = -1
+    var bare = -1
     for (raw in lines) {
       var line = raw.trim().removePrefix("\uFEFF")
       val open = pending
@@ -67,6 +72,11 @@ object M3uParser {
         }
         last = -1
       }
+      // a commented-out channel must not pass its properties on to the next one
+      if (!entry.hasInfo && line.startsWith("#") && !line.startsWith("#EXTINF", ignoreCase = true) && line.contains("#EXTINF", ignoreCase = true)) {
+        entry = Entry()
+        continue
+      }
       if (disabled != null) {
         if (entry.hasInfo) entry.inactive.add(disabled)
         continue
@@ -78,6 +88,7 @@ object M3uParser {
             noUrl(entry)?.let(result::add)
             entry = Entry()
           }
+          bare = -1
           readInfo(line, entry)
         }
         line.startsWith("#EXTGRP:", ignoreCase = true) ->
@@ -95,8 +106,22 @@ object M3uParser {
             val channel = if (isStreamLine(line)) toChannel(line, entry) else noUrl(entry)
             channel?.let {
               result.add(if (it.streamUrl.isNotEmpty()) withInactive(it, entry.inactive) else it)
-              if (it.streamUrl.isNotEmpty()) last = result.lastIndex
+              if (it.streamUrl.isNotEmpty()) {
+                last = result.lastIndex
+                val plain = entry.headers.isEmpty() && entry.drmType == null && entry.drmLicense == null && entry.inactive.isEmpty()
+                bare = if (plain && kind(it.streamUrl) !in mediaKinds) last else -1
+              }
             }
+            entry = Entry()
+          } else if (bare >= 0 && isStreamLine(line) && (entry.headers.isNotEmpty() || entry.drmLicense != null)) {
+            // placeholder link right after #EXTINF, the real options and stream follow it
+            val channel = result[bare]
+            entry.name = channel.name
+            entry.logo = channel.logoUrl
+            entry.group = channel.group
+            toChannel(line, entry)?.let { result[bare] = it }
+            last = bare
+            bare = -1
             entry = Entry()
           }
         }
@@ -108,7 +133,8 @@ object M3uParser {
 
   private fun withInactive(channel: ParsedChannel, inactive: List<String>): ParsedChannel {
     if (inactive.isEmpty()) return channel
-    val keepKeys = kind(inactive.first()) == kind(channel.streamUrl)
+    // keys belong to DASH, so a DASH stream keeps them whatever the disabled link looks like
+    val keepKeys = kind(channel.streamUrl) == "mpd" || kind(inactive.first()) == kind(channel.streamUrl)
     return channel.copy(
       altUrls = inactive.map { "#$it" } + channel.streamUrl,
       drmType = channel.drmType.takeIf { keepKeys },
@@ -146,12 +172,14 @@ object M3uParser {
 
     var quoted = false
     var comma = -1
-    for (i in line.indices) {
-      if (line[i] == '"') quoted = !quoted
-      if (line[i] == ',' && !quoted) { comma = i; break }
+    val text = line.replace(openName, "$1\"").replace(unclosed, "$1\" $2")
+    for (i in text.indices) {
+      if (text[i] == '"') quoted = !quoted
+      if (text[i] == ',' && !quoted) { comma = i; break }
     }
-    var head = if (comma >= 0) line.substring(0, comma) else line
-    var title = if (comma >= 0) line.substring(comma + 1).trim() else ""
+    if (comma < 0) comma = text.lastIndexOf(',')
+    var head = if (comma >= 0) text.substring(0, comma) else text
+    var title = if (comma >= 0) text.substring(comma + 1).trim() else ""
 
     while (true) {
       var q = false
@@ -215,7 +243,10 @@ object M3uParser {
       }
       "inputstream.adaptive.license_key" -> {
         val parts = value.split('|')
-        entry.drmLicense = parts[0].ifEmpty { null }
+        val previous = entry.drmLicense
+        entry.drmLicense = if (previous != null && hexKeys.matches(previous) && hexKeys.matches(parts[0])) {
+          "$previous,${parts[0]}"
+        } else parts[0].ifEmpty { null }
         parts.getOrNull(1)?.let { readHeaders(it, entry.drmHeaders) }
       }
     }

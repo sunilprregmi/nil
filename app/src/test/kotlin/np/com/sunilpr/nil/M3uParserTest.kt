@@ -54,4 +54,56 @@ class M3uParserTest {
     assertEquals(1, channels.size)
     assertEquals("udp://@239.1.1.1:1234", channels[0].streamUrl)
   }
+
+  @Test
+  fun disabledPageLinkKeepsDashKeys() {
+    val text = """
+      #EXTINF:-1,One
+      ##https://example.com/page
+      #KODIPROP:inputstream.adaptive.license_type=clearkey
+      #KODIPROP:inputstream.adaptive.license_key=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      #KODIPROP:inputstream.adaptive.license_key=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      https://example.com/one.mpd
+    """.trimIndent()
+    val channel = M3uParser.parse(text).single()
+    assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", channel.drmLicense)
+  }
+
+  @Test
+  fun placeholderLinkIsReplacedByRealStream() {
+    val text = """
+      #EXTINF:-1,One
+      https://example.com/page
+      #KODIPROP:inputstream.adaptive.license_type=clearkey
+      #KODIPROP:inputstream.adaptive.license_key=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      https://example.com/one.mpd
+    """.trimIndent()
+    val channel = M3uParser.parse(text).single()
+    assertEquals("https://example.com/one.mpd", channel.streamUrl)
+    assertEquals("clearkey", channel.drmType)
+  }
+
+  @Test
+  fun commentedChannelDoesNotLeakKeys() {
+    val text = """
+      #KODIPROP:inputstream.adaptive.license_key=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      # disabled: #EXTINF:-1,Off
+      #EXTINF:-1,On
+      https://example.com/on.mpd
+    """.trimIndent()
+    assertEquals(null, M3uParser.parse(text).single().drmLicense)
+  }
+
+  @Test
+  fun brokenQuotesStillGiveNameAndGroup() {
+    val text = """
+      #EXTINF:-1 tvg-logo="https://example.com/a.png group-title="Sports",One
+      https://example.com/one.mpd
+      #EXTINF:-1 tvg-name=Two HD" group-title="Docs",Two
+      https://example.com/two.mpd
+    """.trimIndent()
+    val channels = M3uParser.parse(text)
+    assertEquals(listOf("One", "Two"), channels.map { it.name })
+    assertEquals(listOf("Sports", "Docs"), channels.map { it.group })
+  }
 }

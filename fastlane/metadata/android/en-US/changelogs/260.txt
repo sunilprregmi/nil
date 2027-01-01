@@ -7,5 +7,5 @@
 • Swipe to seek in VOD and single playback
 • Screen lock holds rotation; hold to unlock
 • Simpler rotation lock
-• MPEG-2 plays on phones without a decoder
+• Portrait panels open from the bottom
 • Channels without a playable URL are hidden
