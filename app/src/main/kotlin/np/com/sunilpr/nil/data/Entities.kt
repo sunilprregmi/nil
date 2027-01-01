@@ -1,5 +1,6 @@
 package np.com.sunilpr.nil.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -51,7 +52,31 @@ data class Channel(
     val drmLicense: String? = null,
     val drmHeaders: Map<String, String> = emptyMap(),
     val isFavourite: Boolean = false,
-)
+    @ColumnInfo(defaultValue = "") val altUrls: String = "",
+) {
+    val servers: List<String> get() = altUrls.split('\n').filter { it.isNotBlank() }.ifEmpty { listOf(streamUrl) }
+
+    fun onServer(index: Int): Channel {
+        val url = servers.getOrNull(index) ?: return this
+        if (url == streamUrl || url.startsWith("#")) return this
+        val sameType = serverType(url) == serverType(streamUrl)
+        return copy(
+            streamUrl = url,
+            drmType = drmType.takeIf { sameType },
+            drmLicense = drmLicense.takeIf { sameType },
+            drmHeaders = if (sameType) drmHeaders else emptyMap(),
+        )
+    }
+}
+
+fun serverType(url: String): String {
+    val path = url.substringBefore('?').lowercase()
+    return when {
+        path.endsWith(".mpd") -> "DASH"
+        path.endsWith(".m3u8") -> "HLS"
+        else -> "Stream"
+    }
+}
 
 @Entity(
     tableName = "recents",

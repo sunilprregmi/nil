@@ -29,6 +29,8 @@ abstract class PlaybackEngine {
   var position by mutableLongStateOf(0L); protected set
   var duration by mutableLongStateOf(0L); protected set
   var seekable by mutableStateOf(false); protected set
+  var canSeek by mutableStateOf(false); protected set
+  var buffered by mutableLongStateOf(0L); protected set
   var speed by mutableFloatStateOf(1f); protected set
   var scaling by mutableStateOf(AspectMode.RATIO_16_9); protected set
 

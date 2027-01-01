@@ -25,6 +25,7 @@ nav3Core = "1.0.1"
 lifecycleViewmodelNav3 = "2.10.0"
 
 [libraries]
+zxing-core = { module = "com.google.zxing:core", version = "3.5.3" }
 androidx-annotation-experimental = { module = "androidx.annotation:annotation-experimental", version = "1.4.1" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }

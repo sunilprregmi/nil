@@ -52,6 +52,7 @@ object PlaylistLoader {
         drmType = it.drmType,
         drmLicense = it.drmLicense,
         drmHeaders = it.drmHeaders,
+        altUrls = it.altUrls.joinToString("\n"),
       )
     }
   }

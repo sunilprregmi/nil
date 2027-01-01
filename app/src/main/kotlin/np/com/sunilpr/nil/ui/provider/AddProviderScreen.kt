@@ -78,6 +78,10 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
 
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) {
+      if (displayName(context, uri).substringAfterLast('.', "").lowercase() !in setOf("m3u", "m3u8", "txt", "")) {
+        android.widget.Toast.makeText(context, "Choose an M3U, M3U8 or TXT file", android.widget.Toast.LENGTH_LONG).show()
+        return@rememberLauncherForActivityResult
+      }
       runCatching {
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
       }
@@ -229,7 +233,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
               )
             } else {
               FilledTonalButton(
-                onClick = { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); picker.launch(arrayOf("*/*")) },
+                onClick = { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); picker.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/x-mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream")) },
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
               ) { Text(fileName.ifEmpty { "Choose file" }) }
@@ -245,6 +249,7 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
             onBuiltIn = { builtIn = it },
             onUrl = { logoUrl = it },
             seed = providerId,
+            name = name,
           )
 
           TextButton(onClick = { more = !more }) { Text(if (more) "Less" else "More") }
@@ -383,6 +388,7 @@ private fun LogoPicker(
   onBuiltIn: (String) -> Unit,
   onUrl: (String) -> Unit,
   seed: Long = 0L,
+  name: String = "",
 ) {
   Box(Modifier.fillMaxWidth(), Alignment.Center) {
     ProviderLogo(
@@ -394,6 +400,7 @@ private fun LogoPicker(
       },
       size = 96.dp,
       seed = seed,
+      name = name,
     )
   }
   SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

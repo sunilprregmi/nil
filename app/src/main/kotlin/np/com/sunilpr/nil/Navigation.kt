@@ -2,6 +2,8 @@
 
 package np.com.sunilpr.nil
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.widget.Toast
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -77,7 +79,7 @@ import np.com.sunilpr.nil.ui.SwipeDownReach
 import np.com.sunilpr.nil.ui.reachableEnabled
 import np.com.sunilpr.nil.player.DeviceCapabilities
 import np.com.sunilpr.nil.ui.stream.StreamScreen
-import np.com.sunilpr.nil.ui.stream.streamName
+import np.com.sunilpr.nil.ui.stream.streamFileName
 
 private const val TabMeta = "nil.tab"
 private val TabEntry = mapOf<String, Any>(TabMeta to true)
@@ -140,6 +142,39 @@ fun MainNavigation(start: List<NavKey>) {
   val swipeReach = reachableEnabled() && !DeviceCapabilities.isOneUi && top !is Player && top !is SamplePlayer
   val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
+  var pickServer by remember { mutableStateOf<np.com.sunilpr.nil.data.Channel?>(null) }
+  fun play(id: Long) {
+    scope.launch {
+      val found = (context.applicationContext as NilApp).repository.getChannel(id)
+      if (found != null && found.streamUrl.isNotBlank() && found.servers.size > 1) pickServer = found else go(Player(id))
+    }
+  }
+  pickServer?.let { channel ->
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { pickServer = null },
+      title = { androidx.compose.material3.Text("Select Server") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          channel.servers.forEachIndexed { index, server ->
+            val active = !server.startsWith("#")
+            val url = server.removePrefix("#")
+            val name = android.net.Uri.parse(url).host?.removePrefix("www.")?.substringBefore('.').orEmpty()
+            androidx.compose.material3.TextButton(
+              onClick = { pickServer = null; go(Player(channel.id, index)) },
+              enabled = active,
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              androidx.compose.material3.Text("Server ${index + 1} · $name (${if (active) np.com.sunilpr.nil.data.serverType(url) else "Inactive"})", Modifier.fillMaxWidth())
+            }
+          }
+        }
+      },
+      confirmButton = { androidx.compose.material3.TextButton(onClick = { pickServer = null }) { androidx.compose.material3.Text("Cancel") } },
+    )
+  }
+
+  var importFile by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+  importFile?.let { file -> np.com.sunilpr.nil.ui.ImportDialog(file) { importFile = null } }
   val incoming by Incoming.pending.collectAsState()
   LaunchedEffect(incoming) {
     val link = incoming ?: return@LaunchedEffect
@@ -151,7 +186,8 @@ fun MainNavigation(start: List<NavKey>) {
         "add" -> go(EditProvider())
       }
       is IncomingLink.Problem -> Toast.makeText(context, link.text, Toast.LENGTH_LONG).show()
-      is IncomingLink.Play -> go(SamplePlayer(link.name.ifBlank { streamName(link.url) }, link.url, group = link.category.ifBlank { "Samples" }))
+      is IncomingLink.Play -> go(SamplePlayer(link.name.ifBlank { streamFileName(link.url) }, link.url, group = link.category.ifBlank { "Single Playback" }, drmType = link.drmType, drmLicense = link.drmLicense, headers = link.headers, drmHeaders = link.drmHeaders))
+      is IncomingLink.Import -> importFile = link.file
       is IncomingLink.Add -> {
         val key = Backup.sourceKey(link.url)
         val existing = if (link.url.isEmpty()) null else
@@ -199,7 +235,7 @@ fun MainNavigation(start: List<NavKey>) {
               go(Channels(it))
             },
             onEdit = { go(EditProvider(it)) },
-            onPlay = { go(Player(it)) },
+            onPlay = { play(it) },
             bottomBar = {},
           )
           }
@@ -214,12 +250,12 @@ fun MainNavigation(start: List<NavKey>) {
           ChannelsScreen(
             key.providerId,
             onBack = back,
-            onPlay = { go(Player(it)) },
+            onPlay = { play(it) },
           )
           }
         }
-        entry<Player> { key -> page { PlayerScreen(key.channelId, onBack = back) } }
-        entry<Search>(metadata = TabEntry) { page { SearchScreen(onPlay = { go(Player(it)) }, bottomBar = {}) } }
+        entry<Player> { key -> page { PlayerScreen(key.channelId, onBack = back, server = key.server) } }
+        entry<Search>(metadata = TabEntry) { page { SearchScreen(onPlay = { play(it) }, bottomBar = {}) } }
         entry<Samples>(metadata = TabEntry) {
           page {
           SamplesScreen(
@@ -231,7 +267,7 @@ fun MainNavigation(start: List<NavKey>) {
         entry<SingleStream>(metadata = TabEntry) {
           page {
           StreamScreen(
-            onPlay = { go(SamplePlayer(streamName(it.url), it.url, it.drmType, it.drmLicense, it.headers, proxyType = it.proxy?.type?.name, proxyHost = it.proxy?.host, proxyPort = it.proxy?.port ?: 0, proxyUser = it.proxy?.user, proxyPass = it.proxy?.pass)) },
+            onPlay = { go(SamplePlayer(streamFileName(it.url), it.url, it.drmType, it.drmLicense, it.headers, group = "Single Playback", proxyType = it.proxy?.type?.name, proxyHost = it.proxy?.host, proxyPort = it.proxy?.port ?: 0, proxyUser = it.proxy?.user, proxyPass = it.proxy?.pass)) },
             bottomBar = {},
           )
           }
@@ -245,7 +281,7 @@ fun MainNavigation(start: List<NavKey>) {
               np.com.sunilpr.nil.data.ProxyType.entries.firstOrNull { it.name == type }?.takeIf { it != np.com.sunilpr.nil.data.ProxyType.NONE && !key.proxyHost.isNullOrBlank() }
                 ?.let { np.com.sunilpr.nil.data.ProxyConfig(it, key.proxyHost.orEmpty(), key.proxyPort, key.proxyUser, key.proxyPass) }
             },
-            sample = Channel(id = -1, providerId = 0, name = key.name, group = key.group, streamUrl = key.url, drmType = key.drmType, drmLicense = key.drmLicense, headers = key.headers),
+            sample = Channel(id = -1, providerId = 0, name = key.name, group = key.group, streamUrl = key.url, drmType = key.drmType, drmLicense = key.drmLicense, headers = key.headers, drmHeaders = key.drmHeaders),
           )
           }
         }

@@ -240,7 +240,7 @@ internal fun ChannelLogo(
           .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
           .padding(2.dp),
       ) {
-        ProviderLogo(provider.logoType, provider.logoValue, size = badgeSize, ambient = false, seed = provider.id)
+        ProviderLogo(provider.logoType, provider.logoValue, size = badgeSize, ambient = false, seed = provider.id, name = provider.name)
       }
     }
   }

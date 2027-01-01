@@ -235,5 +235,8 @@ fun StreamScreen(onPlay: (StreamRequest) -> Unit, bottomBar: @Composable () -> U
   }
 }
 
+internal fun streamFileName(url: String): String =
+  android.net.Uri.parse(url).lastPathSegment?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: streamName(url)
+
 internal fun streamName(url: String): String =
   try { URI(url).host?.removePrefix("www.") ?: "Stream" } catch (_: Exception) { "Stream" }

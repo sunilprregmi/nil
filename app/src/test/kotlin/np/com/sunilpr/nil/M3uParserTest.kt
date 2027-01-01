@@ -22,11 +22,10 @@ class M3uParserTest {
   }
 
   @Test
-  fun channelWithNoLinkAtAllIsKept() {
+  fun channelWithNoPlayableLinkIsDropped() {
     val text = "#EXTM3U\n#EXTINF:-1,Lonely\n#https://example.com/x.m3u8\n"
     val channels = M3uParser.parse(text)
-    assertEquals(1, channels.size)
-    assertEquals("", channels[0].streamUrl)
+    assertEquals(0, channels.size)
   }
 
   @Test

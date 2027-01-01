@@ -21,8 +21,8 @@ android {
     applicationId = "np.com.sunilpr.nil"
     minSdk = 31
     targetSdk = 37
-    versionCode = 259
-    versionName = "2.5.9"
+    versionCode = 260
+    versionName = "2.6.0"
   }
 
   signingConfigs {
@@ -92,6 +92,7 @@ dependencies {
   implementation(libs.coil.compose)
   implementation(libs.coil.network.okhttp)
   implementation(libs.okhttp)
+  implementation(libs.zxing.core)
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)

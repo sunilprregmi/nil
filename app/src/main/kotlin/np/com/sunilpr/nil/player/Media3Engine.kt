@@ -257,7 +257,7 @@ class Media3Engine(
   }
 
   override fun seekTo(positionMs: Long) {
-    if (!seekable) return
+    if (!canSeek) return
     position = positionMs.coerceIn(0L, duration)
     player.seekTo(position)
   }
@@ -272,7 +272,9 @@ class Media3Engine(
   override fun updateProgress() {
     duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
     position = player.currentPosition.coerceAtLeast(0L)
-    seekable = duration > 0 && player.isCurrentMediaItemSeekable && !player.isCurrentMediaItemLive
+    canSeek = duration > 0 && player.isCurrentMediaItemSeekable
+    seekable = canSeek && !player.isCurrentMediaItemLive
+    buffered = player.bufferedPosition.coerceAtLeast(0L)
     if (statsEnabled) stats = buildStats()
   }
 
@@ -317,6 +319,10 @@ class Media3Engine(
     controlsChanged?.invoke()
     changeSpeed(1f)
     seekable = false
+    canSeek = false
+    position = 0L
+    duration = 0L
+    buffered = 0L
     sections = emptyList()
     guess = -1
     reconnects = 0

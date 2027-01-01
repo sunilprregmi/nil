@@ -1,0 +1,10 @@
+• Share providers by QR, Wi-Fi or NFC tap
+• Shared links play streams directly or add playlists
+• Only M3U, M3U8 and TXT files open as playlists
+• Select Server for multiple stream URLs
+• DRM, headers and cookies in links and intents
+• Timeline with buffer status for VOD and live
+• Simpler rotation lock and consistent player buttons
+• Portrait panels open from the bottom
+• Initials as the default provider logo
+• Channels without a playable URL are hidden

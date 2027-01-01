@@ -159,7 +159,7 @@ fun SearchScreen(onPlay: (Long) -> Unit, bottomBar: @Composable () -> Unit) {
               onClick = { viewModel.setProvider(provider.id) },
               label = { Text(provider.name) },
               leadingIcon = {
-                ProviderLogo(provider.logoType, provider.logoValue, size = FilterChipDefaults.IconSize, ambient = false, seed = provider.id)
+                ProviderLogo(provider.logoType, provider.logoValue, size = FilterChipDefaults.IconSize, ambient = false, seed = provider.id, name = provider.name)
               },
             )
           }

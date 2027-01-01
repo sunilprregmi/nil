@@ -203,7 +203,7 @@ fun HomeScreen(
                       verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                       Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                        ProviderLogo(provider.logoType, provider.logoValue, Modifier.fillMaxSize(), size = null, seed = provider.id)
+                        ProviderLogo(provider.logoType, provider.logoValue, Modifier.fillMaxSize(), size = null, seed = provider.id, name = provider.name)
                         if (count != null) {
                           Surface(
                             shape = CircleShape,
@@ -241,7 +241,7 @@ fun HomeScreen(
                       verticalAlignment = Alignment.CenterVertically,
                       horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                      ProviderLogo(provider.logoType, provider.logoValue, size = 48.dp, seed = provider.id)
+                      ProviderLogo(provider.logoType, provider.logoValue, size = 48.dp, seed = provider.id, name = provider.name)
                       Column(Modifier.weight(1f)) {
                         ScrollingText(provider.name, style = MaterialTheme.typography.titleMedium)
                         if (count != null) CountLine(count, TextAlign.Start)

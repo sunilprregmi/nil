@@ -21,6 +21,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -97,7 +99,7 @@ private class Loaded(val channel: Channel?, val proxy: np.com.sunilpr.nil.data.P
 private class Setup(val tunneling: Boolean, val phoneDolby: Boolean, val aspect: AspectMode, val orientation: OrientationLock, val decoder: DecoderMode, val buffer: BufferSize, val ambient: Boolean, val boost: Boolean, val background: Boolean, val options: PlaybackOptions)
 
 @Composable
-fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null, sampleProxy: np.com.sunilpr.nil.data.ProxyConfig? = null) {
+fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null, sampleProxy: np.com.sunilpr.nil.data.ProxyConfig? = null, server: Int = 0) {
   val context = LocalContext.current
   val repository = remember { (context.applicationContext as NilApp).repository }
   val scope = rememberCoroutineScope()
@@ -111,7 +113,7 @@ fun PlayerScreen(channelId: Long, onBack: () -> Unit, sample: Channel? = null, s
   val loaded by produceState<Loaded?>(null, currentId) {
     val found = sample ?: repository.getChannel(currentId)
     val proxy = if (sampleProxy != null) sampleProxy else if (found != null && found.providerId > 0) repository.getProvider(found.providerId)?.proxyConfig() else null
-    value = Loaded(found, proxy)
+    value = Loaded(if (currentId == channelId) found?.onServer(server) else found, proxy)
   }
   val accent by produceState<np.com.sunilpr.nil.data.AccentScheme?>(null) { value = context.accentScheme().first() }
   val ready = if (accent == null) null else setup
@@ -393,7 +395,7 @@ private fun PlayerContent(
 
   val recentRepository = remember { (context.applicationContext as NilApp).repository }
   LaunchedEffect(channel.id, isPlaying, options.keepRecent) {
-    if (options.keepRecent && isPlaying && !isSample && channel.id > 0) recentRepository.recordPlayed(channel)
+    if (options.keepRecent && isPlaying && !isSample && channel.id > 0) recentRepository.recordPlayed(recentRepository.getChannel(channel.id) ?: channel)
   }
 
   LaunchedEffect(controlsVisible, isPlaying, showTracks, showMore, interaction, scrub != null, locked) {
@@ -464,7 +466,7 @@ private fun PlayerContent(
   var seekTotal by remember { mutableLongStateOf(0L) }
   var seekAt by remember { mutableLongStateOf(0L) }
   fun skip(deltaMs: Long) {
-    if (!engine.seekable) return
+    if (!engine.canSeek) return
     val now = android.os.SystemClock.uptimeMillis()
     seekTotal = if (now - seekAt < 1000L && (seekTotal > 0L) == (deltaMs > 0L)) seekTotal + deltaMs else deltaMs
     seekAt = now
@@ -477,22 +479,19 @@ private fun PlayerContent(
     engine.changeScaling(mode)
     showHud(Hud(HudKind.MESSAGE, text = mode.label))
   }
-  fun setOrientation(choice: OrientationLock) {
+  fun rotate() {
+    val choice = when {
+      orientationLock != OrientationLock.NONE -> OrientationLock.NONE
+      landscape -> OrientationLock.LANDSCAPE
+      else -> OrientationLock.PORTRAIT
+    }
     orientationLock = choice
     scope.launch { context.applicationContext.setOrientationLock(choice) }
-    applyOrientation(activity, choice)
-    showHud(Hud(HudKind.MESSAGE, text = choice.label))
+    activity?.requestedOrientation =
+      if (choice == OrientationLock.NONE) ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+      else ActivityInfo.SCREEN_ORIENTATION_LOCKED
+    showHud(Hud(HudKind.MESSAGE, text = if (choice == OrientationLock.NONE) "Auto-rotate" else "Rotation locked"))
   }
-
-  fun rotate() = setOrientation(
-    when (orientationLock) {
-      OrientationLock.NONE -> if (landscape) OrientationLock.PORTRAIT else OrientationLock.LANDSCAPE
-      OrientationLock.PORTRAIT -> OrientationLock.LANDSCAPE
-      OrientationLock.LANDSCAPE -> OrientationLock.REVERSE_PORTRAIT
-      OrientationLock.REVERSE_PORTRAIT -> OrientationLock.REVERSE_LANDSCAPE
-      OrientationLock.REVERSE_LANDSCAPE -> OrientationLock.PORTRAIT
-    },
-  )
   fun togglePlay() { if (engine.playing) engine.pause() else engine.play() }
 
   Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -639,24 +638,25 @@ private fun PlayerContent(
 
     val errorOverlay: @Composable BoxScope.() -> Unit = {
       error?.let { message ->
-        Column(
-          Modifier.align(Alignment.Center).padding(32.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(16.dp),
+        Box(
+          Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.5f).padding(start = 32.dp, end = 32.dp, bottom = 60.dp),
+          contentAlignment = Alignment.BottomCenter,
         ) {
-          Text(message, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-          engine.retryIn?.let {
-            Text("Trying again in $it s", color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-          }
-          if (!inPip) {
-            Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
-              if (!isSample) SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
-              FilledIconButton(onClick = engine::retry, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(88.dp)) {
-                Icon(painterResource(R.drawable.ic_refresh), "Retry", modifier = Modifier.size(44.dp))
-              }
-              if (!isSample) SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
+          Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(message, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+            engine.retryIn?.let {
+              Text("Trying again in $it s", color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
             }
           }
+        }
+        if (!inPip && !locked) {
+          TransportRow(
+            middle = if (engine.retryIn != null) Transport.COUNTDOWN else Transport.RETRY,
+            canStep = !isSample,
+            onStep = onStep,
+            onMiddle = engine::retry,
+            modifier = Modifier.align(Alignment.Center),
+          )
         }
       }
     }
@@ -694,7 +694,6 @@ private fun PlayerContent(
             onTracks = { showTracks = true; controlsVisible = false },
             orientation = orientationLock,
             onRotate = { interaction++; rotate() },
-            onAutoRotate = { interaction++; setOrientation(OrientationLock.NONE) },
             onChannels = { showChannels = true; controlsVisible = false },
             onMore = { showMore = true; controlsVisible = true },
           )
@@ -708,17 +707,17 @@ private fun PlayerContent(
       errorOverlay()
       AnimatedVisibility(
         visible = showTracks,
-        enter = slideInHorizontally { it },
-        exit = slideOutHorizontally { it },
-        modifier = Modifier.align(Alignment.CenterEnd).predictiveBackPanel { backProgress },
+        enter = if (landscape) slideInHorizontally { it } else slideInVertically { it },
+        exit = if (landscape) slideOutHorizontally { it } else slideOutVertically { it },
+        modifier = Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter).predictiveBackPanel(bottom = !landscape) { backProgress },
       ) {
         TrackPanel(engine.sections)
       }
       AnimatedVisibility(
         visible = showChannels,
-        enter = slideInHorizontally { it },
-        exit = slideOutHorizontally { it },
-        modifier = Modifier.align(Alignment.CenterEnd).predictiveBackPanel { backProgress },
+        enter = if (landscape) slideInHorizontally { it } else slideInVertically { it },
+        exit = if (landscape) slideOutHorizontally { it } else slideOutVertically { it },
+        modifier = Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter).predictiveBackPanel(bottom = !landscape) { backProgress },
       ) {
         ChannelPanel(
           providerId = channel.providerId,
@@ -729,9 +728,9 @@ private fun PlayerContent(
       }
       AnimatedVisibility(
         visible = showMore,
-        enter = slideInHorizontally { it },
-        exit = slideOutHorizontally { it },
-        modifier = Modifier.align(Alignment.CenterEnd).predictiveBackPanel { backProgress },
+        enter = if (landscape) slideInHorizontally { it } else slideInVertically { it },
+        exit = if (landscape) slideOutHorizontally { it } else slideOutVertically { it },
+        modifier = Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter).predictiveBackPanel(bottom = !landscape) { backProgress },
       ) {
         MorePanel(
           recording = engine.seekable,
@@ -788,27 +787,31 @@ private fun HoldBadge(modifier: Modifier) {
 
 @Composable
 private fun NoStream(channel: Channel, isSample: Boolean, onStep: (Boolean) -> Unit, onBack: () -> Unit) {
-  Box(Modifier.fillMaxSize().background(Color.Black).padding(32.dp), Alignment.Center) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-      Text(channel.name, color = Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-      Text(
-        "This playlist lists the channel without a stream URL, so there is nothing to play.",
-        color = Color.White.copy(alpha = 0.7f),
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodyMedium,
-      )
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (!isSample) OutlinedButton(onClick = { onStep(false) }, shapes = ButtonDefaults.shapes()) { Text("Previous") }
-        Button(onClick = onBack, shapes = ButtonDefaults.shapes()) { Text("Back") }
-        if (!isSample) OutlinedButton(onClick = { onStep(true) }, shapes = ButtonDefaults.shapes()) { Text("Next") }
+  Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.align(Alignment.TopStart).playerInsets().padding(8.dp)) {
+      TopButton(R.drawable.ic_back, "Back", onBack)
+    }
+    Box(
+      Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.5f).padding(start = 32.dp, end = 32.dp, bottom = 60.dp),
+      contentAlignment = Alignment.BottomCenter,
+    ) {
+      Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(channel.name, color = Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(
+          "This playlist lists the channel without a stream URL, so there is nothing to play.",
+          color = Color.White.copy(alpha = 0.7f),
+          textAlign = TextAlign.Center,
+          style = MaterialTheme.typography.bodyMedium,
+        )
       }
     }
+    TransportRow(Transport.DISABLED, canStep = !isSample, onStep = onStep, onMiddle = {}, modifier = Modifier.align(Alignment.Center))
   }
 }
 
 private fun applyOrientation(activity: ComponentActivity?, choice: OrientationLock) {
   activity?.requestedOrientation = when (choice) {
-    OrientationLock.NONE -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    OrientationLock.NONE -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
     OrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     OrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     OrientationLock.REVERSE_PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT

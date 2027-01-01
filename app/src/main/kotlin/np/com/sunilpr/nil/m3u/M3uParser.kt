@@ -11,6 +11,7 @@ data class ParsedChannel(
   val drmType: String?,
   val drmLicense: String?,
   val drmHeaders: Map<String, String>,
+  val altUrls: List<String> = emptyList(),
 )
 
 object M3uParser {
@@ -26,7 +27,10 @@ object M3uParser {
     var drmType: String? = null
     var drmLicense: String? = null
     val drmHeaders = linkedMapOf<String, String>()
+    val inactive = mutableListOf<String>()
   }
+
+  private val decoration = Regex("""^([*=~_-])\1{2,}.*""")
 
   fun parse(text: String): List<ParsedChannel> = parse(text.lineSequence())
 
@@ -35,6 +39,7 @@ object M3uParser {
     var entry = Entry()
 
     var pending: StringBuilder? = null
+    var last = -1
     for (raw in lines) {
       var line = raw.trim().removePrefix("\uFEFF")
       val open = pending
@@ -45,6 +50,25 @@ object M3uParser {
         pending = null
       } else if (line.startsWith("#KODIPROP:", ignoreCase = true) && bracesOpen(line)) {
         pending = StringBuilder(line)
+        continue
+      }
+      if (decoration.matches(line)) {
+        last = -1
+        continue
+      }
+      val disabled = if (line.startsWith("#")) line.trimStart('#').trim().takeIf(::isStreamLine)?.substringBefore('|')?.trim() else null
+      if (last >= 0 && line.isNotEmpty()) {
+        if (!entry.hasInfo && (disabled != null || isStreamLine(line))) {
+          val channel = result[last]
+          val server = if (disabled != null) "#$disabled" else line.substringBefore('|').trim()
+          val known = channel.altUrls.ifEmpty { listOf(channel.streamUrl) }
+          if (server !in known) result[last] = channel.copy(altUrls = known + server)
+          continue
+        }
+        last = -1
+      }
+      if (disabled != null) {
+        if (entry.hasInfo) entry.inactive.add(disabled)
         continue
       }
       when {
@@ -69,20 +93,31 @@ object M3uParser {
             entry.name = cleanName(line.substringAfterLast("\",").trim())
           } else if (entry.hasInfo) {
             val channel = if (isStreamLine(line)) toChannel(line, entry) else noUrl(entry)
-            channel?.let(result::add)
+            channel?.let {
+              result.add(if (it.streamUrl.isNotEmpty()) withInactive(it, entry.inactive) else it)
+              if (it.streamUrl.isNotEmpty()) last = result.lastIndex
+            }
             entry = Entry()
           }
         }
       }
     }
     if (entry.hasInfo) noUrl(entry)?.let(result::add)
-    return dropShadowedNoUrl(result)
+    return result.filter { it.streamUrl.isNotEmpty() }
   }
 
-  private fun dropShadowedNoUrl(channels: List<ParsedChannel>): List<ParsedChannel> {
-    val playable = channels.filter { it.streamUrl.isNotEmpty() }.mapTo(hashSetOf()) { it.name.lowercase() }
-    return channels.filter { it.streamUrl.isNotEmpty() || it.name.lowercase() !in playable }
+  private fun withInactive(channel: ParsedChannel, inactive: List<String>): ParsedChannel {
+    if (inactive.isEmpty()) return channel
+    val keepKeys = kind(inactive.first()) == kind(channel.streamUrl)
+    return channel.copy(
+      altUrls = inactive.map { "#$it" } + channel.streamUrl,
+      drmType = channel.drmType.takeIf { keepKeys },
+      drmLicense = channel.drmLicense.takeIf { keepKeys },
+      drmHeaders = if (keepKeys) channel.drmHeaders else emptyMap(),
+    )
   }
+
+  private fun kind(url: String) = url.substringBefore('?').substringAfterLast('.').lowercase()
 
   private fun bracesOpen(text: CharSequence): Boolean {
     var depth = 0

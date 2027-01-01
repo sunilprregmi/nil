@@ -5,6 +5,7 @@ package np.com.sunilpr.nil.ui.player
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -26,6 +27,7 @@ import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.OrientationLock
 import np.com.sunilpr.nil.player.PlaybackEngine
 import np.com.sunilpr.nil.ui.ScrollingText
+import np.com.sunilpr.nil.ui.channels.channelInitials
 
 internal enum class HudKind { BRIGHTNESS, VOLUME, MESSAGE }
 internal data class Hud(val kind: HudKind, val fraction: Float = 0f, val text: String = "", val boosted: Boolean = false)
@@ -62,11 +64,9 @@ internal fun PlayerControls(
   onTracks: () -> Unit,
   orientation: OrientationLock,
   onRotate: () -> Unit,
-  onAutoRotate: () -> Unit,
   onChannels: () -> Unit,
   onMore: () -> Unit,
 ) {
-  val recording = engine.seekable
   val density = LocalDensity.current
   val layoutDirection = LocalLayoutDirection.current
   val gestures = WindowInsets.systemGestures
@@ -97,7 +97,7 @@ internal fun PlayerControls(
     Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       TopButton(R.drawable.ic_back, "Back", onBack)
-      np.com.sunilpr.nil.ui.CircleImage(logoUrl, R.drawable.logo_tv, Modifier.size(56.dp))
+      np.com.sunilpr.nil.ui.CircleImage(logoUrl, R.drawable.logo_tv, Modifier.size(56.dp), initials = channelInitials(title))
       Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
         ScrollingText(title, color = Color.White, style = MaterialTheme.typography.titleLargeEmphasized)
         ScrollingText(
@@ -112,72 +112,119 @@ internal fun PlayerControls(
     }
 
     Column(Modifier.align(Alignment.BottomCenter).then(if (landscape) Modifier.fillMaxWidth() else Modifier.widthIn(max = 720.dp).fillMaxWidth())) {
-      if (recording) {
-        val shown = scrub ?: engine.position
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-          Text(formatTime(shown), color = Color.White, style = MaterialTheme.typography.labelLarge)
-          Text(formatTime(engine.duration), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
-        }
-
-        val total = engine.duration.coerceAtLeast(1L)
-        val sliderState = remember { SliderState() }
-        val fraction = (shown.toFloat() / total).coerceIn(0f, 1f)
-        if (sliderState.value != fraction) sliderState.value = fraction
-        Slider(
-          state = sliderState,
-          onValueChange = { onScrub((it * total).toLong()) },
-          onValueChangeFinished = onScrubEnd,
-          modifier = Modifier.padding(horizontal = 8.dp),
-        )
-      }
+      Timeline(engine, scrub, onScrub, onScrubEnd)
 
       Row(Modifier.fillMaxWidth()) {
         Tool(R.drawable.ic_lock, "Lock", onLock)
         Tool(R.drawable.ic_aspect, "Aspect", onAspect)
         Tool(R.drawable.ic_tracks, "Tracks", onTracks)
-        Tool(R.drawable.ic_rotate, "Rotate", onRotate, onLongClick = onAutoRotate, active = orientation != OrientationLock.NONE)
+        Tool(R.drawable.ic_rotate, "Rotate", onRotate, active = orientation != OrientationLock.NONE)
       }
     }
   }
     if (showCentre) {
-      Row(
-        Modifier.align(Alignment.Center),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (landscape) 64.dp else 32.dp),
-      ) {
-        if (!isSample) {
-          SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
+      TransportRow(
+        middle = when {
+          !showPlay -> Transport.LOADING
+          engine.playing -> Transport.PAUSE
+          else -> Transport.PLAY
+        },
+        canStep = !isSample,
+        onStep = onStep,
+        onMiddle = onPlayPause,
+        modifier = Modifier.align(Alignment.Center),
+      )
+    }
+  }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun Timeline(engine: PlaybackEngine, scrub: Long?, onScrub: (Long) -> Unit, onScrubEnd: () -> Unit) {
+  val canSeek = engine.canSeek
+  val total = engine.duration
+  val shown = scrub ?: engine.position
+  fun fraction(ms: Long) = if (total > 0) (ms.toFloat() / total).coerceIn(0f, 1f) else 0f
+  val played = if (canSeek) fraction(shown) else 1f
+  val buffered = fraction(engine.buffered)
+  val primary = MaterialTheme.colorScheme.primary
+
+  Text(
+    if (total > 0) "${formatTime(shown)} / ${formatTime(total)}" else formatTime(shown),
+    color = Color.White,
+    style = MaterialTheme.typography.labelLarge,
+    modifier = Modifier.padding(horizontal = 8.dp),
+  )
+  val sliderState = androidx.compose.runtime.remember { androidx.compose.material3.SliderState() }
+  if (sliderState.value != played) sliderState.value = played
+  Slider(
+    state = sliderState,
+    onValueChange = { onScrub((it * total).toLong()) },
+    onValueChangeFinished = onScrubEnd,
+    enabled = canSeek,
+    modifier = Modifier.padding(horizontal = 8.dp),
+    thumb = {
+      Box(Modifier.size(20.dp), Alignment.Center) {
+        if (canSeek) Box(Modifier.size(if (scrub != null) 20.dp else 12.dp).clip(CircleShapeFull).background(primary))
+      }
+    },
+    track = {
+      Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShapeFull).background(Color.White.copy(alpha = 0.25f))) {
+        Box(Modifier.fillMaxWidth(buffered).fillMaxHeight().background(Color.White.copy(alpha = 0.5f)))
+        Box(Modifier.fillMaxWidth(played).fillMaxHeight().background(primary))
+      }
+    },
+  )
+}
+
+internal enum class Transport { PLAY, PAUSE, LOADING, RETRY, COUNTDOWN, DISABLED }
+
+@Composable
+internal fun TransportRow(
+  middle: Transport,
+  canStep: Boolean,
+  onStep: (forward: Boolean) -> Unit,
+  onMiddle: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+  Row(
+    modifier,
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(if (landscape) 64.dp else 32.dp),
+  ) {
+    if (canStep) SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
+    when (middle) {
+      Transport.LOADING -> Spacer(Modifier.size(88.dp))
+      Transport.COUNTDOWN -> ContainedLoadingIndicator(
+        Modifier.size(88.dp).clip(CircleShapeFull).clickable(onClickLabel = "Retry now", onClick = onMiddle),
+      )
+      else -> {
+        val (icon, label) = when (middle) {
+          Transport.PAUSE -> R.drawable.ic_pause to "Pause"
+          Transport.RETRY -> R.drawable.ic_refresh to "Retry"
+          else -> R.drawable.ic_play to "Play"
         }
-        if (showPlay) {
-          FilledIconButton(onClick = onPlayPause, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(88.dp)) {
-            Icon(
-              painterResource(if (engine.playing) R.drawable.ic_pause else R.drawable.ic_play),
-              if (engine.playing) "Pause" else "Play",
-              modifier = Modifier.size(44.dp),
-            )
-          }
-        } else {
-          Spacer(Modifier.size(88.dp))
-        }
-        if (!isSample) {
-          SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
+        FilledIconButton(onClick = onMiddle, enabled = middle != Transport.DISABLED, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(88.dp)) {
+          Icon(painterResource(icon), label, Modifier.size(44.dp))
         }
       }
     }
+    if (canStep) SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
   }
 }
 
 private val CircleShapeFull = androidx.compose.foundation.shape.CircleShape
 
 @Composable
-private fun TopButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+internal fun TopButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
   IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
     Icon(painterResource(icon), label, tint = Color.White)
   }
 }
 
 @Composable
-internal fun SideButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+private fun SideButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
   FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(60.dp)) {
     Icon(painterResource(icon), label, Modifier.size(28.dp))
   }

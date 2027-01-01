@@ -40,7 +40,7 @@ internal fun TrackPanel(sections: List<TrackSection>, modifier: Modifier = Modif
       }
       val options = sections[index].options
       LazyColumn(
-        Modifier.weight(1f),
+        Modifier.weight(1f, fill = false),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {

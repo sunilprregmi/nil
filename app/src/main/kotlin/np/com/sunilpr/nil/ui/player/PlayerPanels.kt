@@ -52,14 +52,14 @@ internal fun SidePanel(
   CompositionLocalProvider(LocalDensity provides steady) {
     MaterialExpressiveTheme(colorScheme = MaterialTheme.colorScheme, motionScheme = MotionScheme.expressive()) {
       Surface(
-        modifier = if (portrait) modifier.fillMaxSize() else modifier.fillMaxHeight().width(panelWidth),
+        modifier = if (portrait) modifier.fillMaxWidth().heightIn(max = (configuration.screenHeightDp * 0.5f).dp) else modifier.fillMaxHeight().width(panelWidth),
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
         contentColor = Color.White,
-        shape = if (portrait) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = corner, bottomEnd = corner),
+        shape = if (portrait) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = corner, bottomEnd = corner),
       ) {
-        val insets = if (portrait) WindowInsets.safeDrawing
+        val insets = if (portrait) WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
         else WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)
-        Column(Modifier.windowInsetsPadding(insets).padding(top = inset, bottom = inset, end = inset)) {
+        Column(Modifier.windowInsetsPadding(insets).padding(top = if (portrait) 0.dp else inset, bottom = inset, end = if (portrait) 0.dp else inset)) {
           if (subtitle != null) {
             Text(
               subtitle,
@@ -155,7 +155,7 @@ internal fun MorePanel(
     subtitle = page.title.takeIf { page != MorePage.ROOT },
   ) {
     LazyColumn(
-      Modifier.weight(1f),
+      Modifier.weight(1f, fill = false),
       contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

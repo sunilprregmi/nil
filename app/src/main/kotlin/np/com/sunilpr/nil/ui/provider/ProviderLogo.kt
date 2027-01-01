@@ -39,11 +39,12 @@ val builtInLogos: Map<String, Int> = linkedMapOf(
 )
 
 @Composable
-fun ProviderLogo(type: LogoType, value: String?, modifier: Modifier = Modifier, size: Dp? = 48.dp, ambient: Boolean = true, seed: Long = 0L, shape: Shape = CircleShape) {
+fun ProviderLogo(type: LogoType, value: String?, modifier: Modifier = Modifier, size: Dp? = 48.dp, ambient: Boolean = true, seed: Long = 0L, shape: Shape = CircleShape, name: String = "") {
   val icon = builtInLogos[value].takeIf { type == LogoType.BUILTIN } ?: R.drawable.logo_tv
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val colours = if (type == LogoType.URL) null else providerColours(seed, dark)
-  CircleImage(value?.takeIf { type == LogoType.URL }, icon, if (size != null) modifier.size(size) else modifier, ambient && type == LogoType.URL, providerLogo = true, tile = colours?.first, tint = colours?.second, shape = shape)
+  CircleImage(value?.takeIf { type == LogoType.URL }, icon, if (size != null) modifier.size(size) else modifier, ambient && type == LogoType.URL, providerLogo = true, tile = colours?.first, tint = colours?.second, shape = shape,
+    initials = name.filter { it.isLetterOrDigit() }.take(2).uppercase().takeIf { type == LogoType.DEFAULT && it.isNotEmpty() })
 }
 
 fun providerColours(seed: Long, dark: Boolean): Pair<Color, Color> {

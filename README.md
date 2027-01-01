@@ -55,6 +55,10 @@ Pick an app icon in Look and feel: Material You, Main, White, Black, Calendar or
 
 Adult channels are hidden by default and there is an optional parental lock. You can clear history, clear the cache, or erase all data from settings.
 
+## For developers
+
+Open streams and playlists in Nil Player from your website or app. See [Links and intents](intent.md).
+
 ## Screenshots
 
 <p align="center">

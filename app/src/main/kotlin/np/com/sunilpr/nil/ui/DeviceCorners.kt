@@ -39,13 +39,13 @@ fun rememberScreenCorner(): Dp {
 @Composable
 fun rememberCornerInset(): Dp = rememberScreenCorner() * 0.3f
 
-fun Modifier.predictiveBackPanel(progress: () -> Float): Modifier = graphicsLayer {
+fun Modifier.predictiveBackPanel(bottom: Boolean = false, progress: () -> Float): Modifier = graphicsLayer {
   val p = progress()
   val scale = 1f - 0.1f * p
   scaleX = scale
   scaleY = scale
-  translationX = size.width * 0.06f * p
-  transformOrigin = TransformOrigin(1f, 0.5f)
+  if (bottom) translationY = size.height * 0.06f * p else translationX = size.width * 0.06f * p
+  transformOrigin = if (bottom) TransformOrigin(0.5f, 1f) else TransformOrigin(1f, 0.5f)
   if (p > 0f) {
     shape = RoundedCornerShape(28.dp)
     clip = true
