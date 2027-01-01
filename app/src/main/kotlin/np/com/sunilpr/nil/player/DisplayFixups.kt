@@ -24,7 +24,8 @@ object DisplayFixups {
 
   fun preferHighRefresh(activity: Activity) {
     try {
-      val display = activity.display ?: return
+      @Suppress("DEPRECATION")
+      val display = (if (Build.VERSION.SDK_INT >= 30) activity.display else activity.windowManager.defaultDisplay) ?: return
       val current = display.mode
       val best = display.supportedModes
         .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }

@@ -15,6 +15,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -45,7 +48,9 @@ fun ShareSheet(via: String, onClose: () -> Unit) {
   var providers by remember { mutableStateOf(listOf<JSONObject>()) }
   var picked by remember { mutableStateOf(setOf<Int>()) }
   var ip by remember { mutableStateOf("") }
-  var receiving by remember { mutableStateOf(false) }
+  var receiveTab by remember { mutableStateOf(false) }
+  var nfcReceiving by remember { mutableStateOf(false) }
+  var sending by remember { mutableStateOf(false) }
   var qr by remember { mutableStateOf<Bitmap?>(null) }
 
   fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
@@ -56,7 +61,7 @@ fun ShareSheet(via: String, onClose: () -> Unit) {
     providers = List(list.length()) { list.getJSONObject(it) }
   }
 
-  if (receiving) DisposableEffect(Unit) {
+  if ((via == "Wi-Fi" && receiveTab) || nfcReceiving) DisposableEffect(Unit) {
     val server = runCatching { ServerSocket(Share.PORT) }.getOrNull()
     if (server == null) toast("Couldn't start receiving")
     thread {
@@ -65,48 +70,86 @@ fun ShareSheet(via: String, onClose: () -> Unit) {
     onDispose { server?.close() }
   }
 
-  ModalBottomSheet(onDismissRequest = onClose) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), Arrangement.spacedBy(8.dp)) {
-      Text("Share via $via", style = MaterialTheme.typography.headlineSmall)
-      if (via == "Wi-Fi") Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (receiving) "Receiving at ${Share.localIp() ?: "no Wi-Fi"}" else "Receive over Wi-Fi", Modifier.weight(1f))
-        Switch(receiving, { receiving = it })
-      }
-      TextButton(onClick = { picked = if (picked.size == providers.size) emptySet() else providers.indices.toSet() }) { Text("Select all / none") }
-      providers.forEachIndexed { i, p ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Checkbox(i in picked, { picked = if (it) picked + i else picked - i })
-          Text(p.getString("name"))
+  Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Scaffold(
+      topBar = {
+        TopAppBar(
+          title = { Text("Share via $via") },
+          navigationIcon = { TextButton(onClick = onClose) { Text("Close") } },
+        )
+      },
+      bottomBar = {
+        if (!receiveTab) Column(Modifier.navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(8.dp)) {
+          if (via == "Wi-Fi") {
+            OutlinedTextField(ip, { ip = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Receiver IP") }, singleLine = true)
+            Button(
+              enabled = picked.isNotEmpty() && ip.isNotEmpty() && !sending,
+              modifier = Modifier.fillMaxWidth(),
+              onClick = {
+                val data = selection()
+                sending = true
+                scope.launch {
+                  val sent = withContext(Dispatchers.IO) { runCatching { Share.send(ip, data) }.isSuccess }
+                  sending = false
+                  toast(if (sent) "Sent. Accept on the other device" else "Couldn't send")
+                }
+              },
+            ) { Text(if (sending) "Sending…" else "Send ${picked.size} selected") }
+          }
+          if (via == "QR") Button(
+            enabled = picked.size in 1..5,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+              // Favourites are left out to keep the code scannable.
+              val data = selection()
+              val list = data.getJSONArray("providers")
+              val slim = JSONArray(List(list.length()) { JSONObject(list.getJSONObject(it).toString()).apply { remove("favourites") } })
+              qr = runCatching {
+                val bits = QRCodeWriter().encode(Share.pack(data.put("providers", slim)), BarcodeFormat.QR_CODE, 800, 800)
+                Bitmap.createBitmap(IntArray(800 * 800) { if (bits[it % 800, it / 800]) -0x1000000 else -1 }, 800, 800, Bitmap.Config.ARGB_8888)
+              }.onFailure { toast("Too much for one QR code. Select fewer") }.getOrNull()
+            },
+          ) { Text("Show QR (${picked.size}/5)") }
+          if (via == "NFC") NfcButtons(receive = false, enabled = picked.isNotEmpty(), data = ::selection, onReceive = {})
+        }
+      },
+    ) { padding ->
+      Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+          listOf("Send", "Receive").forEachIndexed { i, label ->
+            SegmentedButton(receiveTab == (i == 1), { receiveTab = i == 1 }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+          }
+        }
+        if (receiveTab) {
+          Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            when (via) {
+              "Wi-Fi" -> {
+                Text("Enter this IP on the sending device")
+                Text(remember { Share.localIp() } ?: "No Wi-Fi", style = MaterialTheme.typography.displaySmall)
+                Text("Keep this screen open", style = MaterialTheme.typography.bodySmall)
+              }
+              "NFC" -> NfcButtons(receive = true, enabled = true, data = ::selection, onReceive = { nfcReceiving = it })
+              else -> Text("Scan the sender's QR code with your camera app")
+            }
+          }
+        } else {
+          TextButton(onClick = { picked = if (picked.size == providers.size) emptySet() else providers.indices.toSet() }) {
+            Text(if (providers.isNotEmpty() && picked.size == providers.size) "Select none" else "Select all")
+          }
+          if (providers.isEmpty()) Text("No URL playlists to share")
+          LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(providers.size) { i ->
+              val checked = i in picked
+              Card(onClick = { picked = if (checked) picked - i else picked + i }, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                  Checkbox(checked, null)
+                  Text(providers[i].getString("name"), Modifier.padding(start = 12.dp))
+                }
+              }
+            }
+          }
         }
       }
-      if (via == "Wi-Fi") OutlinedTextField(ip, { ip = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Receiver IP") }, singleLine = true)
-      if (via == "Wi-Fi") Button(
-        enabled = picked.isNotEmpty() && ip.isNotEmpty(),
-        modifier = Modifier.fillMaxWidth(),
-        onClick = {
-          val data = selection()
-          scope.launch {
-            val sent = withContext(Dispatchers.IO) { runCatching { Share.send(ip, data) }.isSuccess }
-            toast(if (sent) "Sent. Accept on the other device" else "Couldn't send")
-          }
-        },
-      ) { Text("Send over Wi-Fi") }
-      if (via == "QR") FilledTonalButton(
-        enabled = picked.size in 1..5,
-        modifier = Modifier.fillMaxWidth(),
-        onClick = {
-          // Favourites are left out to keep the code scannable.
-          val data = selection()
-          val list = data.getJSONArray("providers")
-          val slim = JSONArray(List(list.length()) { JSONObject(list.getJSONObject(it).toString()).apply { remove("favourites") } })
-          qr = runCatching {
-            val bits = QRCodeWriter().encode(Share.pack(data.put("providers", slim)), BarcodeFormat.QR_CODE, 800, 800)
-            Bitmap.createBitmap(IntArray(800 * 800) { if (bits[it % 800, it / 800]) -0x1000000 else -1 }, 800, 800, Bitmap.Config.ARGB_8888)
-          }.onFailure { toast("Too much for one QR code. Select fewer") }.getOrNull()
-        },
-      ) { Text("Show QR (up to 5)") }
-      if (via == "NFC") NfcButtons(enabled = picked.isNotEmpty(), data = ::selection, onReceive = { receiving = it })
-      Spacer(Modifier.height(16.dp))
     }
   }
 
@@ -120,7 +163,7 @@ fun ShareSheet(via: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun NfcButtons(enabled: Boolean, data: () -> JSONObject, onReceive: (Boolean) -> Unit) {
+private fun NfcButtons(receive: Boolean, enabled: Boolean, data: () -> JSONObject, onReceive: (Boolean) -> Unit) {
   val activity = androidx.activity.compose.LocalActivity.current ?: return
   val adapter = remember { NfcAdapter.getDefaultAdapter(activity) } ?: return
   val scope = rememberCoroutineScope()
@@ -173,10 +216,10 @@ private fun NfcButtons(enabled: Boolean, data: () -> JSONObject, onReceive: (Boo
     }
   }
 
-  OutlinedButton(enabled = enabled && mode != 2, modifier = Modifier.fillMaxWidth(), onClick = { if (mode == 1) mode = 0 else start(1) }) {
+  if (!receive) Button(enabled = enabled, modifier = Modifier.fillMaxWidth(), onClick = { if (mode == 1) mode = 0 else start(1) }) {
     Text(if (mode == 1) "Stop NFC send" else "Send with NFC tap")
   }
-  OutlinedButton(enabled = mode != 1, modifier = Modifier.fillMaxWidth(), onClick = { if (mode == 2) mode = 0 else start(2) }) {
+  if (receive) Button( modifier = Modifier.fillMaxWidth(), onClick = { if (mode == 2) mode = 0 else start(2) }) {
     Text(if (mode == 2) "Stop NFC receive" else "Receive with NFC tap")
   }
   if (status.isNotEmpty()) Text(status)

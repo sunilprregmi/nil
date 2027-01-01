@@ -21,12 +21,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -82,33 +79,27 @@ import np.com.sunilpr.nil.ui.stream.StreamScreen
 import np.com.sunilpr.nil.ui.stream.streamFileName
 
 private const val TabMeta = "nil.tab"
-private val TabEntry = mapOf<String, Any>(TabMeta to true)
 
-private fun sharedAxisX(forward: Boolean, distance: Int): ContentTransform {
-  val sign = if (forward) 1 else -1
-  val transform = (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { sign * distance } +
-    fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing))) togetherWith
-    (slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -sign * distance } +
-      fadeOut(tween(90, easing = FastOutLinearInEasing)))
+// position in the bottom bar, so tab switches slide the right way
+private fun tabEntry(index: Int) = mapOf<String, Any>(TabMeta to index)
+
+// Pages only move, they never fade: a fading page shows the one behind it.
+private fun slidePages(forward: Boolean, parallax: Int): ContentTransform {
+  val spec = tween<IntOffset>(350, easing = FastOutSlowInEasing)
+  val transform = slideInHorizontally(spec) { if (forward) it else -it / parallax } togetherWith
+    slideOutHorizontally(spec) { if (forward) -it / parallax else it }
   transform.targetContentZIndex = if (forward) 1f else -1f
   return transform
 }
 
-private fun predictiveBack(edge: Int, distance: Int): ContentTransform {
-  val sign = if (edge == 0) -1 else 1
-  val transform = (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -sign * distance } +
-    fadeIn(tween(210, easing = LinearOutSlowInEasing))) togetherWith
-    (scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.9f) +
-      slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { sign * distance } +
-      fadeOut(tween(300, easing = FastOutLinearInEasing)))
+private fun predictiveBack(edge: Int): ContentTransform {
+  val sign = if (edge == 0) 1 else -1
+  val spec = tween<IntOffset>(300, easing = LinearEasing)
+  val transform = slideInHorizontally(spec) { -sign * it / 4 } togetherWith
+    (slideOutHorizontally(spec) { sign * it } + scaleOut(tween(300, easing = LinearEasing), targetScale = 0.9f))
   transform.targetContentZIndex = -1f
   return transform
 }
-
-private fun fadeThrough(): ContentTransform =
-  (fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing)) +
-    scaleIn(tween(300, easing = FastOutSlowInEasing), initialScale = 0.92f)) togetherWith
-    fadeOut(tween(90, easing = FastOutLinearInEasing))
 
 @Composable
 fun MainNavigation(start: List<NavKey>) {
@@ -121,7 +112,6 @@ fun MainNavigation(start: List<NavKey>) {
   val page: @Composable (@Composable () -> Unit) -> Unit = { content ->
     Box(Modifier.fillMaxSize().clip(shape).background(bg)) { content() }
   }
-  val slide = with(LocalDensity.current) { 30.dp.roundToPx() }
   val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
   val go: (NavKey) -> Unit = { if (backStack.lastOrNull() != it) backStack.add(it) }
 
@@ -211,13 +201,16 @@ fun MainNavigation(start: List<NavKey>) {
     modifier = Modifier.background(bg),
     onBack = back,
     transitionSpec = {
-      if (isTabSwitch(initialState.entries, targetState.entries)) fadeThrough() else sharedAxisX(true, slide)
+      val tabs = tabSwitch(initialState.entries, targetState.entries)
+      if (tabs != null) slidePages(tabs, 1) else slidePages(true, 4)
     },
     popTransitionSpec = {
-      if (isTabSwitch(initialState.entries, targetState.entries)) fadeThrough() else sharedAxisX(false, slide)
+      val tabs = tabSwitch(initialState.entries, targetState.entries)
+      if (tabs != null) slidePages(tabs, 1) else slidePages(false, 4)
     },
     predictivePopTransitionSpec = { edge ->
-      if (isTabSwitch(initialState.entries, targetState.entries)) fadeThrough() else predictiveBack(edge, slide)
+      val tabs = tabSwitch(initialState.entries, targetState.entries)
+      if (tabs != null) slidePages(tabs, 1) else predictiveBack(edge)
     },
     entryDecorators =
       listOf(
@@ -226,7 +219,7 @@ fun MainNavigation(start: List<NavKey>) {
       ),
     entryProvider =
       entryProvider {
-        entry<Home>(metadata = TabEntry) {
+        entry<Home>(metadata = tabEntry(0)) {
           page {
           HomeScreen(
             onAdd = { go(EditProvider()) },
@@ -255,8 +248,8 @@ fun MainNavigation(start: List<NavKey>) {
           }
         }
         entry<Player> { key -> page { PlayerScreen(key.channelId, onBack = back, server = key.server) } }
-        entry<Search>(metadata = TabEntry) { page { SearchScreen(onPlay = { play(it) }, bottomBar = {}) } }
-        entry<Samples>(metadata = TabEntry) {
+        entry<Search>(metadata = tabEntry(2)) { page { SearchScreen(onPlay = { play(it) }, bottomBar = {}) } }
+        entry<Samples>(metadata = tabEntry(3)) {
           page {
           SamplesScreen(
             onPlay = { go(SamplePlayer(it.name, it.url, it.drmType, it.drmLicense)) },
@@ -264,7 +257,7 @@ fun MainNavigation(start: List<NavKey>) {
           )
           }
         }
-        entry<SingleStream>(metadata = TabEntry) {
+        entry<SingleStream>(metadata = tabEntry(1)) {
           page {
           StreamScreen(
             onPlay = { go(SamplePlayer(streamFileName(it.url), it.url, it.drmType, it.drmLicense, it.headers, group = "Single Playback", proxyType = it.proxy?.type?.name, proxyHost = it.proxy?.host, proxyPort = it.proxy?.port ?: 0, proxyUser = it.proxy?.user, proxyPass = it.proxy?.pass)) },
@@ -285,7 +278,7 @@ fun MainNavigation(start: List<NavKey>) {
           )
           }
         }
-        entry<Settings>(metadata = TabEntry) { page { SettingsScreen(bottomBar = {}, onOpen = { go(SettingsPage(it.name)) }) } }
+        entry<Settings>(metadata = tabEntry(4)) { page { SettingsScreen(bottomBar = {}, onOpen = { go(SettingsPage(it.name)) }) } }
         entry<InfoScreen> { key ->
           page {
             val info = InfoPage.entries.firstOrNull { it.name == key.page }
@@ -313,8 +306,12 @@ fun MainNavigation(start: List<NavKey>) {
   }
 }
 
-private fun isTabSwitch(from: List<NavEntry<NavKey>>, to: List<NavEntry<NavKey>>): Boolean =
-  from.lastOrNull()?.metadata?.containsKey(TabMeta) == true && to.lastOrNull()?.metadata?.containsKey(TabMeta) == true
+/** Null unless both pages are tabs; true when the target sits to the right. */
+private fun tabSwitch(from: List<NavEntry<NavKey>>, to: List<NavEntry<NavKey>>): Boolean? {
+  val old = from.lastOrNull()?.metadata?.get(TabMeta) as? Int ?: return null
+  val new = to.lastOrNull()?.metadata?.get(TabMeta) as? Int ?: return null
+  return new > old
+}
 
 @Composable
 private fun BottomBar(selected: NavKey, onSelect: (NavKey) -> Unit) {

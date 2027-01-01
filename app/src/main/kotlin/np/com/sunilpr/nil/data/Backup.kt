@@ -8,7 +8,9 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope
@@ -99,7 +101,13 @@ object Backup {
     restoreText(context, repository, text)
   }
 
-  suspend fun restoreText(context: Context, repository: ProviderRepository, text: String): BackupResult = withContext(Dispatchers.IO) {
+  // One restore at a time, so a repeated share sees what the previous one saved.
+  private val restoreLock = Mutex()
+
+  suspend fun restoreText(context: Context, repository: ProviderRepository, text: String): BackupResult =
+    restoreLock.withLock { restoreLocked(context, repository, text) }
+
+  private suspend fun restoreLocked(context: Context, repository: ProviderRepository, text: String): BackupResult = withContext(Dispatchers.IO) {
     val root = try { JSONObject(text) } catch (_: JSONException) { throw ImportException("This is not a Nil Player backup") }
     val list = root.optJSONArray("providers") ?: throw ImportException("This is not a Nil Player backup")
 

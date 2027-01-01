@@ -1,0 +1,6 @@
+• Android 10 and 11 support
+• Backward compatible screens and transitions on Android 10 and 11
+• Solid page transitions and swipe back
+• New send and receive screen
+• Receiving a share again no longer duplicates playlists
+• Better support for complex playlists

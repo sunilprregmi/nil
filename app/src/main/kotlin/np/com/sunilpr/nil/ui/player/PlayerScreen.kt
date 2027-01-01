@@ -338,10 +338,10 @@ private fun PlayerContent(
 
   fun pipParams(autoEnter: Boolean): PictureInPictureParams {
     val aspect = (aspectMode.ratio ?: videoAspect).coerceIn(0.5f, 2.35f)
-    return PictureInPictureParams.Builder()
+    val builder = PictureInPictureParams.Builder()
       .setAspectRatio(Rational((aspect * 1000).roundToInt(), 1000))
-      .setAutoEnterEnabled(autoEnter)
-      .build()
+    if (android.os.Build.VERSION.SDK_INT >= 31) builder.setAutoEnterEnabled(autoEnter)
+    return builder.build()
   }
   LaunchedEffect(isPlaying, videoAspect, aspectMode, error) {
     if (hasPip) activity?.setPictureInPictureParams(pipParams(autoEnter = isPlaying && error == null && options.autoPip))
@@ -351,10 +351,19 @@ private fun PlayerContent(
     activity?.addOnPictureInPictureModeChangedListener(consumer)
     onDispose {
       activity?.removeOnPictureInPictureModeChangedListener(consumer)
-      if (hasPip) {
+      if (hasPip && android.os.Build.VERSION.SDK_INT >= 31) {
         activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
       }
     }
+  }
+  // Android 10 and 11 have no auto-enter, so enter picture-in-picture when the user leaves
+  val leaveToPip by rememberUpdatedState(hasPip && isPlaying && error == null && options.autoPip)
+  DisposableEffect(activity) {
+    val onLeave = Runnable {
+      if (android.os.Build.VERSION.SDK_INT < 31 && leaveToPip) activity?.enterPictureInPictureMode(pipParams(autoEnter = false))
+    }
+    activity?.addOnUserLeaveHintListener(onLeave)
+    onDispose { activity?.removeOnUserLeaveHintListener(onLeave) }
   }
   val resumable = engine.seekable && engine.duration > 0
   var resumeAt by remember(channel.streamUrl) { mutableStateOf<Long?>(null) }

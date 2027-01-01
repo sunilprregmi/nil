@@ -41,4 +41,4 @@ Nil Player does not include or provide any channels or content. You bring your o
 <b>OPEN SOURCE</b>
 Nil Player is free software under the GPL-3.0 licence. Source code and releases: github.com/sunilprregmi/nil
 
-Requires Android 12 or newer.
+Requires Android 10 or newer.

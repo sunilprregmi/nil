@@ -1,7 +1,7 @@
 <resources>
-    <color name="splash_bg">@android:color/system_neutral1_10</color>
-    <color name="splash_icon">@android:color/system_accent1_600</color>
-    <color name="icon_bg">@android:color/system_accent1_600</color>
-    <color name="icon_fg">@android:color/system_accent1_0</color>
+    <color name="splash_bg">#F8F9FF</color>
+    <color name="splash_icon">#36618E</color>
+    <color name="icon_bg">#36618E</color>
+    <color name="icon_fg">#FFFFFF</color>
     <color name="icon_main_bg">#E3F2EB</color>
 </resources>

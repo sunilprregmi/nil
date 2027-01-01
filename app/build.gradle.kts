@@ -26,10 +26,10 @@ android {
   }
   defaultConfig {
     applicationId = "np.com.sunilpr.nil"
-    minSdk = 31
+    minSdk = 29
     targetSdk = 37
-    versionCode = 260
-    versionName = "2.6.0"
+    versionCode = 261
+    versionName = "2.6.1"
   }
 
   signingConfigs {

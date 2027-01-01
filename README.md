@@ -9,7 +9,7 @@ Zero tracking. No accounts. No subscriptions.
 [![Latest release](https://img.shields.io/github/v/release/sunilprregmi/nil?style=for-the-badge&label=release&color=2e7d6b)](https://github.com/sunilprregmi/nil/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/sunilprregmi/nil/total?style=for-the-badge&color=2e7d6b)](https://github.com/sunilprregmi/nil/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2e7d6b?style=for-the-badge)](LICENSE)
-![Android 12+](https://img.shields.io/badge/Android-12%2B-2e7d6b?style=for-the-badge&logo=android&logoColor=white)
+![Android 10+](https://img.shields.io/badge/Android-10%2B-2e7d6b?style=for-the-badge&logo=android&logoColor=white)
 
 [![Get it on GitHub](https://raw.githubusercontent.com/machiav3lli/oandbackupx/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png)](https://github.com/sunilprregmi/nil/releases/latest)
 [![Get it with Obtainium](https://github.com/user-attachments/assets/713d71c5-3dec-4ec4-a3f2-8d28d025a9c6)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22np.com.sunilpr.nil%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fsunilprregmi%2Fnil%22%2C%22author%22%3A%22sunilprregmi%22%2C%22name%22%3A%22Nil%20Player%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%22sortMethodChoice%5C%22%3A%22date%5C%22%2C%22trackOnly%5C%22%3Afalse%2C%22versionDetection%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%22%5Eapp-release.%2A%5C%22%2C%22invertAPKFilter%5C%22%3Afalse%2C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%2C%22overrideSource%22%3Anull%7D)
@@ -55,26 +55,28 @@ Pick an app icon in Look and feel: Material You, Main, White, Black, Calendar or
 
 Adult channels are hidden by default and there is an optional parental lock. You can clear history, clear the cache, or erase all data from settings.
 
+## Send and receive
+
+Move playlists between devices by QR code, Wi-Fi or NFC tap. Playlists you already have are skipped.
+
 ## For developers
 
 Open streams and playlists in Nil Player from your website or app. See [Links and intents](intent.md).
 
 ## Screenshots
 
-<p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="30%" alt="Smooth, gesture-friendly video player">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="30%" alt="Organise all your playlists in one place">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="30%" alt="Play direct links with custom headers">
-</p>
-<p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="30%" alt="Instant search across playlists">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" width="30%" alt="Switch channels without leaving">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" width="30%" alt="Private by design">
-</p>
+<table>
+<tr><td width="35%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" alt="A gesture-friendly player"></td><td><h3>A gesture-friendly player</h3>Gestures, screen lock, track selection, picture in picture and a sleep timer.</td></tr>
+<tr><td><h3>Your playlists in one place</h3>Add any number of providers, browse by group in a grid or list, and keep them updated automatically.</td><td width="35%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" alt="Your playlists in one place"></td></tr>
+<tr><td width="35%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" alt="Direct links"></td><td><h3>Direct links</h3>Play any stream URL with custom headers, DRM and an optional proxy.</td></tr>
+<tr><td><h3>Instant search</h3>Fuzzy search across every playlist at once, with quick filters per provider.</td><td width="35%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" alt="Instant search"></td></tr>
+<tr><td width="35%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" alt="Switch without leaving"></td><td><h3>Switch without leaving</h3>Change channels from inside the player.</td></tr>
+<tr><td><h3>Private by design</h3>No tracking, ads or accounts. Your data stays on your device.</td><td width="35%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" alt="Private by design"></td></tr>
+</table>
 
 ## Install
 
-Nil Player needs **Android 12 (API 31) or newer**.
+Nil Player needs **Android 10 (API 29) or newer**.
 
 ### GitHub release
 1. Open the [latest release](https://github.com/sunilprregmi/nil/releases/latest).
