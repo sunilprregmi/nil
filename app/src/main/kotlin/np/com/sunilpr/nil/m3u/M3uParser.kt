@@ -72,7 +72,6 @@ object M3uParser {
         }
         last = -1
       }
-      // a commented-out channel must not pass its properties on to the next one
       if (!entry.hasInfo && line.startsWith("#") && !line.startsWith("#EXTINF", ignoreCase = true) && line.contains("#EXTINF", ignoreCase = true)) {
         entry = Entry()
         continue
@@ -114,7 +113,6 @@ object M3uParser {
             }
             entry = Entry()
           } else if (bare >= 0 && isStreamLine(line) && (entry.headers.isNotEmpty() || entry.drmLicense != null)) {
-            // placeholder link right after #EXTINF, the real options and stream follow it
             val channel = result[bare]
             entry.name = channel.name
             entry.logo = channel.logoUrl
@@ -133,7 +131,6 @@ object M3uParser {
 
   private fun withInactive(channel: ParsedChannel, inactive: List<String>): ParsedChannel {
     if (inactive.isEmpty()) return channel
-    // keys belong to DASH, so a DASH stream keeps them whatever the disabled link looks like
     val keepKeys = kind(channel.streamUrl) == "mpd" || kind(inactive.first()) == kind(channel.streamUrl)
     return channel.copy(
       altUrls = inactive.map { "#$it" } + channel.streamUrl,

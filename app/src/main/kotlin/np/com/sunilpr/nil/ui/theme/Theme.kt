@@ -41,7 +41,6 @@ fun NilPlayerTheme(
 fun colorSchemeFor(context: android.content.Context, accent: AccentScheme, dark: Boolean): ColorScheme {
   val hue = accent.hue
   return when {
-    // Material You needs Android 12, older versions get a fixed blue
     hue == null && android.os.Build.VERSION.SDK_INT < 31 -> if (dark) darkScheme(210f) else lightScheme(210f)
     hue == null -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     dark -> darkScheme(hue)

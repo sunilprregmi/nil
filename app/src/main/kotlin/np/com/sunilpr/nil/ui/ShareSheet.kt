@@ -100,7 +100,6 @@ fun ShareSheet(via: String, onClose: () -> Unit) {
             enabled = picked.size in 1..5,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
-              // Favourites are left out to keep the code scannable.
               val data = selection()
               val list = data.getJSONArray("providers")
               val slim = JSONArray(List(list.length()) { JSONObject(list.getJSONObject(it).toString()).apply { remove("favourites") } })
@@ -167,7 +166,7 @@ private fun NfcButtons(receive: Boolean, enabled: Boolean, data: () -> JSONObjec
   val activity = androidx.activity.compose.LocalActivity.current ?: return
   val adapter = remember { NfcAdapter.getDefaultAdapter(activity) } ?: return
   val scope = rememberCoroutineScope()
-  var mode by remember { mutableStateOf(0) } // 0 idle, 1 send, 2 receive
+  var mode by remember { mutableStateOf(0) }
   var status by remember { mutableStateOf("") }
   val permissions = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
     else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

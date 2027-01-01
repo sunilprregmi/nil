@@ -70,7 +70,6 @@ object StreamFactory {
       val lookup = if (dv7AsHdr10 && mime == MimeTypes.VIDEO_DOLBY_VISION) MimeTypes.VIDEO_H265 else mime
       val all = androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT.getDecoderInfos(lookup, secure, tunneling)
       if (!MimeTypes.isVideo(mime)) all
-      // MPEG-2 (satellite TS): some hardware decoders show a blank picture, so software goes first.
       else if (mime == MimeTypes.VIDEO_MPEG2) all.sortedByDescending { it.softwareOnly }
       else when (decoder) {
         np.com.sunilpr.nil.data.DecoderMode.SW -> all.sortedByDescending { it.softwareOnly }

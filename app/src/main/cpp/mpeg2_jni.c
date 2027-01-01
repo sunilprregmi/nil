@@ -7,12 +7,11 @@
 
 typedef struct {
   mpeg2dec_t *dec;
-  uint8_t *frame; /* tightly packed I420 */
+  uint8_t *frame;
   int w, h, cw, ch;
   int64_t time;
 } Nil;
 
-/* Blends each line with the next one to hide interlacing. */
 static void copy_plane(uint8_t *dst, const uint8_t *src, int w, int h, int blend) {
   for (int y = 0; y < h; y++, dst += w, src += w) {
     if (blend && y + 1 < h) for (int x = 0; x < w; x++) dst[x] = (src[x] + src[x + w] + 1) >> 1;
@@ -29,7 +28,6 @@ JNIEXPORT jlong JNICALL FN(create)(JNIEnv *env, jobject o) {
   return (jlong)(intptr_t)n;
 }
 
-/* Feeds one access unit. Returns true when a picture is ready. */
 JNIEXPORT jboolean JNICALL FN(decode)(JNIEnv *env, jobject o, jlong handle, jobject data, jint size, jlong timeUs, jintArray out) {
   Nil *n = (Nil *)(intptr_t)handle;
   uint8_t *in = (*env)->GetDirectBufferAddress(env, data);
@@ -46,7 +44,7 @@ JNIEXPORT jboolean JNICALL FN(decode)(JNIEnv *env, jobject o, jlong handle, jobj
     const mpeg2_picture_t *p = info->display_picture;
     if (!s || !p || s->width > 1920 || s->height > 1152) continue;
     int w = s->width, h = s->height, cw = s->chroma_width, ch = s->chroma_height;
-    if (ch * 2 != h) continue; /* 4:2:0 only */
+    if (ch * 2 != h) continue;
     if (w != n->w || h != n->h) {
       free(n->frame);
       n->frame = malloc(w * h + 2 * cw * ch);
@@ -91,7 +89,7 @@ JNIEXPORT void JNICALL FN(show)(JNIEnv *env, jobject o, jobject surface, jobject
   ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
   if (!window) return;
   ANativeWindow_Buffer b;
-  ANativeWindow_setBuffersGeometry(window, width, height, 0x32315659 /* YV12 */);
+  ANativeWindow_setBuffersGeometry(window, width, height, 0x32315659 );
   if (ANativeWindow_lock(window, &b, NULL) == 0) {
     const uint8_t *sy = (*env)->GetDirectBufferAddress(env, y);
     const uint8_t *su = (*env)->GetDirectBufferAddress(env, u);

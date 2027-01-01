@@ -136,7 +136,6 @@ object Incoming {
     "http://$rest"
   }
 
-  // HLS/DASH/media plays directly; a channel list goes to Add provider (or opens it if already added).
   private suspend fun smart(url: String, name: String): IncomingLink = withContext(Dispatchers.IO) {
     val playlist = IncomingLink.Add(url = url, name = name)
     runCatching {

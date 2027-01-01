@@ -18,7 +18,6 @@ object Share {
   const val PORT = 8765
   private const val MAX = 1_000_000
 
-  /** nil://import link holding the gzipped backup JSON, small enough for a QR code. */
   fun pack(json: JSONObject): String {
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.toString().toByteArray()) }

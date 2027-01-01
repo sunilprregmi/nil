@@ -101,7 +101,6 @@ object Backup {
     restoreText(context, repository, text)
   }
 
-  // One restore at a time, so a repeated share sees what the previous one saved.
   private val restoreLock = Mutex()
 
   suspend fun restoreText(context: Context, repository: ProviderRepository, text: String): BackupResult =

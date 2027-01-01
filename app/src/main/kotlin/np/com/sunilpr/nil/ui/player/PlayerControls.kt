@@ -162,7 +162,6 @@ private fun Timeline(engine: PlaybackEngine, scrub: Long?, onScrub: (Long) -> Un
     modifier = Modifier.padding(horizontal = 8.dp),
     track = { state ->
       Box(contentAlignment = Alignment.Center) {
-        // Buffer sits behind the stock track, whose unplayed part is see-through.
         Box(Modifier.matchParentSize().clip(CircleShapeFull).background(Color.White.copy(alpha = 0.2f))) {
           Box(Modifier.fillMaxWidth(buffered).fillMaxHeight().background(Color.White.copy(alpha = 0.4f)))
         }

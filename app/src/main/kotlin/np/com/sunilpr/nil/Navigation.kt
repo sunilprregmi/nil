@@ -80,10 +80,8 @@ import np.com.sunilpr.nil.ui.stream.streamFileName
 
 private const val TabMeta = "nil.tab"
 
-// position in the bottom bar, so tab switches slide the right way
 private fun tabEntry(index: Int) = mapOf<String, Any>(TabMeta to index)
 
-// Pages only move, they never fade: a fading page shows the one behind it.
 private fun slidePages(forward: Boolean, parallax: Int): ContentTransform {
   val spec = tween<IntOffset>(350, easing = FastOutSlowInEasing)
   val transform = slideInHorizontally(spec) { if (forward) it else -it / parallax } togetherWith
@@ -306,7 +304,6 @@ fun MainNavigation(start: List<NavKey>) {
   }
 }
 
-/** Null unless both pages are tabs; true when the target sits to the right. */
 private fun tabSwitch(from: List<NavEntry<NavKey>>, to: List<NavEntry<NavKey>>): Boolean? {
   val old = from.lastOrNull()?.metadata?.get(TabMeta) as? Int ?: return null
   val new = to.lastOrNull()?.metadata?.get(TabMeta) as? Int ?: return null

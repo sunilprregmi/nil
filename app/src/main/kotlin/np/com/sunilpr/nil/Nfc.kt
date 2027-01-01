@@ -13,7 +13,6 @@ private val AID = byteArrayOf(0xF0.toByte(), 0x4E, 0x49, 0x4C, 0x00, 0x01)
 private val SELECT = byteArrayOf(0x00, 0xA4.toByte(), 0x04, 0x00, AID.size.toByte()) + AID
 private val OK = byteArrayOf(0x90.toByte(), 0x00)
 
-/** Receiver side: hands the Wi-Fi Direct name and passphrase to whoever taps. */
 class HandshakeService : HostApduService() {
   override fun processCommandApdu(apdu: ByteArray, extras: Bundle?): ByteArray {
     val offer = Direct.offer

@@ -21,7 +21,6 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.DecoderVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 
-/** Adds libmpeg2 after the phone's decoders, so it is only used when none can play MPEG-2. */
 class Mpeg2RenderersFactory(context: Context) : DefaultRenderersFactory(context) {
   override fun buildVideoRenderers(
     context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
@@ -104,7 +103,6 @@ class Mpeg2Decoder(private val headers: List<ByteArray>) :
       return DecoderException("Out of memory for MPEG-2 frame")
     }
     val planes = outputBuffer.yuvPlanes!!
-    // The planes are slices of one buffer; slice() keeps their native start addresses right.
     outputBuffer.timeUs = copy(handle, planes[0]!!.slice(), planes[1]!!.slice(), planes[2]!!.slice(), width, height)
     return null
   }
@@ -114,7 +112,6 @@ class Mpeg2Decoder(private val headers: List<ByteArray>) :
     close(handle)
   }
 
-  /** Draws one frame as YV12, which the display scales and converts. */
   external fun show(surface: Surface, y: java.nio.ByteBuffer, u: java.nio.ByteBuffer, v: java.nio.ByteBuffer, width: Int, height: Int, yStride: Int, cStride: Int)
   private external fun create(): Long
   private external fun decode(handle: Long, data: java.nio.ByteBuffer, size: Int, timeUs: Long, dims: IntArray): Boolean

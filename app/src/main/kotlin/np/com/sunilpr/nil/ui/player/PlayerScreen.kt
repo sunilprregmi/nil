@@ -356,7 +356,6 @@ private fun PlayerContent(
       }
     }
   }
-  // Android 10 and 11 have no auto-enter, so enter picture-in-picture when the user leaves
   val leaveToPip by rememberUpdatedState(hasPip && isPlaying && error == null && options.autoPip)
   DisposableEffect(activity) {
     val onLeave = Runnable {
